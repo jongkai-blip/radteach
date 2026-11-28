@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f4c81">
+<title>影像自學個案</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#1d2733;--sub:#5b6878;--line:#dde3ea;--pri:#0f4c81;--pri2:#1f6fb5;--ok:#1e8e5a;--warn:#b26a00;--bad:#c0392b;--chip:#eef3f9}
+@media (prefers-color-scheme:dark){:root{--bg:#10151b;--card:#18202a;--ink:#e6edf3;--sub:#9fb0c2;--line:#2a3542;--pri:#5aa2e6;--pri2:#7db8f0;--chip:#223042}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-text-size-adjust:100%}
+header{background:var(--pri);color:#fff;padding:14px 16px calc(14px);padding-top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;font-weight:700}
+header .rot{margin-left:auto;font-size:13px;opacity:.9}
+nav{display:flex;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:15px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:700}
+main{max-width:760px;margin:0 auto;padding:14px 14px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.card h3{margin:0 0 8px;font-size:16px}
+.muted{color:var(--sub);font-size:14px}
+.small{font-size:13px;color:var(--sub)}
+label{display:block;font-size:14px;color:var(--sub);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:88px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--pri);color:#fff;text-decoration:none}
+.btn.sec{background:var(--chip);color:var(--ink)}
+.btn.ok{background:var(--ok)}
+.btn.sm{padding:6px 10px;font-size:14px;font-weight:500}
+.btn:disabled{opacity:.5}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.case{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:var(--bg)}
+.case-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.code{font-weight:800;font-size:17px;color:var(--pri)}
+.chip{background:var(--chip);border-radius:999px;padding:2px 10px;font-size:13px}
+.chart{margin:10px 0 6px;font-size:15px}
+.chart .no{font-size:26px;letter-spacing:2px;font-variant-numeric:tabular-nums;user-select:all;-webkit-user-select:all}
+.hint{background:rgba(31,111,181,.08);border-left:3px solid var(--pri2);padding:6px 10px;border-radius:6px;margin:6px 0;font-size:14px}
+details.ans{margin-top:8px}
+details.ans summary{cursor:pointer;color:var(--warn);font-weight:600}
+details.ans div{margin-top:6px}
+.grp{margin:12px 0 4px;font-weight:700;font-size:14px;color:var(--sub)}
+.hist a{display:block;padding:8px 0;border-bottom:1px dashed var(--line);color:var(--pri);text-decoration:none}
+.err{color:var(--bad);font-weight:600}
+.okmsg{color:var(--ok);font-weight:600}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}
+.imgs figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#000}
+.imgs img{width:100%;height:120px;object-fit:contain;display:block}
+.imgs figcaption{display:flex;gap:4px;padding:6px;background:var(--card)}
+.preview img{max-width:100%;border:1px solid var(--line);border-radius:10px}
+.notice{font-size:13px;background:rgba(178,106,0,.1);border-radius:10px;padding:8px 10px;margin-top:10px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;display:flex;flex-direction:column}
+.modal .bar{display:flex;gap:6px;flex-wrap:wrap;padding:10px;padding-top:max(10px,env(safe-area-inset-top));background:#111}
+.modal .bar .btn{font-size:14px;padding:8px 12px}
+.modal .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.modal canvas{max-width:100%;max-height:100%;touch-action:none;cursor:crosshair}
+.modal .tip{color:#ddd;font-size:13px;padding:6px 12px 12px;text-align:center}
+.feed-item{border-bottom:1px solid var(--line);padding:10px 0}
+pre.fb{white-space:pre-wrap;font:inherit;background:var(--bg);border-radius:10px;padding:10px;margin:6px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>🩻 影像自學個案</h1><span class="rot" id="rotName"></span></header>
+<nav>
+  <button data-tab="cases" class="on">🔓 個案</button>
+  <button data-tab="report">📝 學習報告</button>
+  <button data-tab="mine" hidden>📬 我的回饋</button>
+</nav>
+<main>
+  <section id="tab-cases">
+    <div class="card" id="unlockBox" hidden>
+      <h3>輸入本梯次密語</h3>
+      <div class="muted">密語由老師在第一天當面告知（不會在 LINE 傳送）。解碼在你的裝置內完成，病歷號不會上傳到任何伺服器。</div>
+      <label for="pass">密語</label>
+      <input id="pass" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例如 K7QM-3XPA-9RTD">
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="remember" checked style="width:auto"> 在這台裝置記住密語</label>
+      <div class="btns"><button class="btn" id="unlockBtn">解碼</button></div>
+      <div id="unlockErr" class="err"></div>
+    </div>
+    <div class="card" id="lanLogin" hidden>
+      <h3>院內學習入口</h3>
+      <div class="muted">輸入姓名與本梯次密語即可查看已發布的個案並繳交報告。</div>
+      <label for="lanName">姓名</label><input id="lanName" autocomplete="name">
+      <label for="lanPass">密語</label><input id="lanPass" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div class="btns"><button class="btn" id="lanBtn">登入</button></div>
+      <div id="lanErr" class="err"></div>
+    </div>
+    <div id="caseList"></div>
+    <div class="card" id="pasteBox" hidden>
+      <h3>貼上解碼碼</h3>
+      <div class="muted">從 LINE 點連結會自動解碼；也可以把整個連結或「v1.」開頭的解碼碼貼在這裡。</div>
+      <textarea id="pasteInput" placeholder="https://…#v1.… 或 v1.…"></textarea>
+      <div class="btns"><button class="btn" id="pasteBtn">解碼</button></div>
+    </div>
+    <div class="card hist" id="histBox" hidden><h3>最近開啟</h3><div id="histList"></div>
+      <div class="btns"><button class="btn sec sm" id="forgetBtn">清除本機記錄與密語</button></div></div>
+  </section>
+
+  <section id="tab-report" hidden>
+    <div class="card">
+      <h3>學習報告</h3>
+      <div class="row">
+        <div><label for="rName">姓名</label><input id="rName" autocomplete="name"></div>
+        <div><label for="rRole">身分</label>
+          <select id="rRole"><option>PGY</option><option>R1</option><option>R2</option><option>R3</option><option>R4</option><option>大六醫學生</option><option>大五醫學生</option><option>其他</option></select></div>
+      </div>
+      <label for="rCode">個案代碼</label>
+      <input id="rCode" list="codeList" placeholder="例如 C0423" autocapitalize="characters">
+      <datalist id="codeList"></datalist>
+      <label for="rFind">影像發現（你看到什麼？位置、大小、特徵）</label>
+      <textarea id="rFind"></textarea>
+      <label for="rDx">診斷</label>
+      <textarea id="rDx" style="min-height:56px"></textarea>
+      <label for="rRefl">心得（學到什麼？）</label>
+      <textarea id="rRefl"></textarea>
+      <label>影像截圖（最多 4 張，送出前請把病人姓名、病歷號、生日塗黑）</label>
+      <div class="btns" style="margin-top:4px">
+        <label class="btn sec sm" style="margin:0;color:var(--ink)">＋ 加入截圖<input type="file" id="fileIn" accept="image/*" multiple hidden></label>
+        <span class="small" style="align-self:center">電腦上也可以直接 Ctrl+V / ⌘V 貼上截圖</span>
+      </div>
+      <div class="imgs" id="imgList"></div>
+      <div class="btns"><button class="btn" id="makeBtn">產生報告</button></div>
+      <div id="makeErr" class="err"></div>
+    </div>
+    <div class="card" id="outBox" hidden>
+      <h3>報告預覽</h3>
+      <div class="preview"><img id="outImg" alt="報告圖片"></div>
+      <div id="lineActions">
+        <div class="notice">請在 LINE 群組依序送出：<b>① 報告文字</b>（讓老師的系統自動批閱）＋ <b>② 報告圖片</b>。若無法下載，請長按圖片 →「儲存影像」。</div>
+        <div class="btns">
+          <button class="btn" id="copyBtn">📋 複製報告文字</button>
+          <a class="btn ok" id="lineTextBtn" target="_blank" rel="noopener">💬 用 LINE 傳文字</a>
+          <button class="btn sec" id="shareBtn">📤 分享圖片</button>
+          <a class="btn sec" id="dlBtn" download="影像學習報告.jpg">⬇️ 下載圖片</a>
+        </div>
+      </div>
+      <div id="lanActions" hidden>
+        <div class="btns"><button class="btn ok" id="submitBtn">✅ 送出報告</button></div>
+      </div>
+      <div id="outMsg"></div>
+    </div>
+  </section>
+
+  <section id="tab-mine" hidden>
+    <div class="card"><h3>我的報告與回饋</h3><div id="mineList" class="muted">載入中…</div>
+      <div class="btns"><button class="btn sec sm" id="mineReload">重新整理</button></div></div>
+  </section>
+</main>
+
+<div class="modal" id="editor" hidden>
+  <div class="bar">
+    <button class="btn sec" id="edCorners">遮四角</button>
+    <button class="btn sec" id="edUndo">復原</button>
+    <button class="btn sec" id="edClear">清除遮蓋</button>
+    <span style="flex:1"></span>
+    <button class="btn sec" id="edCancel">取消</button>
+    <button class="btn ok" id="edDone">完成</button>
+  </div>
+  <div class="stage"><canvas id="edCanvas"></canvas></div>
+  <div class="tip">用手指/滑鼠拖曳畫出黑色方塊，遮住病人姓名、病歷號、出生日期等資料。</div>
+</div>
+
+<script>
+'use strict';
+// ==CRYPTO-START==
+const ITER = 150000;
+function normPass(p) { return String(p || '').normalize('NFKC').toUpperCase().replace(/[\s\-_]/g, ''); }
+function unb64u(s) {
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function parseToken(input) {
+  let s = String(input || '').trim();
+  if (s.includes('#')) s = s.slice(s.indexOf('#') + 1);
+  try { s = decodeURIComponent(s); } catch (_) { /* keep */ }
+  const m = /^(v1)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(s.trim());
+  return m ? { v: m[1], salt: m[2], iv: m[3], ct: m[4], raw: s.trim() } : null;
+}
+async function decryptToken(token, pass) {
+  const tk = typeof token === 'string' ? parseToken(token) : token;
+  if (!tk) throw new Error('FORMAT');
+  const subtle = globalThis.crypto && globalThis.crypto.subtle;
+  if (!subtle) throw new Error('NOCRYPTO');
+  const enc = new TextEncoder();
+  const base = await subtle.importKey('raw', enc.encode(normPass(pass)), 'PBKDF2', false, ['deriveKey']);
+  const key = await subtle.deriveKey({ name: 'PBKDF2', salt: unb64u(tk.salt), iterations: ITER, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  let pt;
+  try { pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64u(tk.iv) }, key, unb64u(tk.ct)); }
+  catch (_) { throw new Error('BADPASS'); }
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function reportText(r) {
+  return ['#影像報告 ' + (r.code || ''), '姓名：' + (r.name || '') + (r.role ? '（' + r.role + '）' : ''),
+    '影像發現：' + (r.findings || ''), '診斷：' + (r.diagnosis || ''), '心得：' + (r.reflection || '')].join('\n');
+}
+// ==CRYPTO-END==
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('rt.' + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem('rt.' + k, JSON.stringify(v)); } catch (_) { /* private mode */ } },
+  del(k) { try { localStorage.removeItem('rt.' + k); } catch (_) { /* ignore */ } }
+};
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const state = { lan: false, lanToken: '', lanName: '', images: [], pendingToken: null, outBlob: null, outText: '' };
+
+// ---------- 分頁 ----------
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+function showTab(t) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  ['cases', 'report', 'mine'].forEach(x => { $('#tab-' + x).hidden = x !== t; });
+  if (t === 'mine') loadMine();
+  window.scrollTo(0, 0);
+}
+
+// ---------- 個案顯示 ----------
+function rememberCodes(payload) {
+  const codes = store.get('codes', []);
+  for (const g of payload.g || []) for (const c of g.c || []) {
+    if (!codes.some(x => x.id === c.id)) codes.unshift({ id: c.id, k: c.k, t: payload.t });
+  }
+  store.set('codes', codes.slice(0, 120));
+  refreshCodeList();
+}
+function refreshCodeList() {
+  $('#codeList').innerHTML = store.get('codes', []).map(c => `<option value="${esc(c.id)}">${esc(c.k)}｜${esc(c.t)}</option>`).join('');
+}
+function renderPayload(p, container) {
+  const expired = p.exp && todayStr() > p.exp;
+  const el = document.createElement('div');
+  el.className = 'card';
+  let h = `<h3>${esc(p.t || '')}</h3>`;
+  if (p.r) $('#rotName').textContent = p.r;
+  if (expired) {
+    h += `<div class="err">此梯次已結束（${esc(p.exp)} 到期），個案資料不再顯示。</div>`;
+  } else {
+    for (const g of p.g || []) {
+      h += `<div class="grp">${esc(g.n)}</div>`;
+      for (const c of g.c || []) {
+        h += `<div class="case">
+          <div class="case-top"><span class="code">${esc(c.id)}</span>${c.sl ? `<span class="chip" style="background:var(--pri);color:#fff">${esc(c.sl)}</span>` : ''}<span class="chip">${esc(c.k)}</span>${c.u ? `<span class="chip">📚 ${esc(c.u)}</span>` : ''}${c.m ? `<span class="chip">${esc(c.m)}</span>` : ''}</div>
+          <div class="chart">病歷號 <span class="no">${esc(c.no)}</span> <button class="btn sec sm" data-copy="${esc(c.no)}">複製</button></div>
+          ${c.ed ? `<div class="small">檢查日期：${esc(c.ed)}</div>` : ''}
+          ${c.h ? `<div class="hint">💡 ${esc(c.h)}</div>` : ''}
+          <details class="ans"><summary>看答案（請先自己判讀影像）</summary>
+            <div><b>診斷：</b>${esc(c.dx).replace(/\n/g, '<br>')}</div>
+            ${c.tp ? `<div><b>教學重點：</b>${esc(c.tp).replace(/\n/g, '<br>')}</div>` : ''}
+          </details>
+          <div class="btns"><button class="btn sm" data-report="${esc(c.id)}">📝 寫這個個案的報告</button></div>
+        </div>`;
+      }
+    }
+    rememberCodes(p);
+  }
+  el.innerHTML = h;
+  container.appendChild(el);
+}
+document.addEventListener('click', e => {
+  const cp = e.target.closest('[data-copy]');
+  if (cp) { copyText(cp.dataset.copy).then(() => { cp.textContent = '已複製'; setTimeout(() => { cp.textContent = '複製'; }, 1500); }); }
+  const rp = e.target.closest('[data-report]');
+  if (rp) { $('#rCode').value = rp.dataset.report; showTab('report'); }
+});
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (_) {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (__) { /* ignore */ }
+    ta.remove(); return true;
+  }
+}
+
+// ---------- 解碼流程 ----------
+function passFor(salt) { const m = store.get('pass', {}); return m[salt] || store.get('lastPass', ''); }
+function savePass(salt, pass) {
+  if (!$('#remember').checked) return;
+  const m = store.get('pass', {}); m[salt] = pass; store.set('pass', m); store.set('lastPass', pass);
+}
+function addHistory(tk, p) {
+  const h = store.get('hist', []).filter(x => x.raw !== tk.raw);
+  h.unshift({ raw: tk.raw, t: p.t, at: Date.now() });
+  store.set('hist', h.slice(0, 80));
+  renderHistory();
+}
+function renderHistory() {
+  const h = store.get('hist', []);
+  $('#histBox').hidden = !h.length || state.lan;
+  $('#histList').innerHTML = h.slice(0, 30).map(x => `<a href="#${esc(x.raw)}">${esc(x.t || '個案')}</a>`).join('');
+}
+async function openToken(raw, typedPass) {
+  const tk = parseToken(raw);
+  if (!tk) { $('#caseList').innerHTML = '<div class="card err">解碼碼格式不正確</div>'; return; }
+  const pass = typedPass || passFor(tk.salt);
+  if (!pass) { state.pendingToken = tk; $('#unlockBox').hidden = false; $('#pass').focus(); return; }
+  $('#caseList').innerHTML = '<div class="card muted">解碼中…</div>';
+  try {
+    const p = await decryptToken(tk, pass);
+    savePass(tk.salt, pass);
+    $('#unlockBox').hidden = true; $('#unlockErr').textContent = '';
+    $('#caseList').innerHTML = '';
+    renderPayload(p, $('#caseList'));
+    addHistory(tk, p);
+  } catch (e) {
+    $('#caseList').innerHTML = '';
+    if (e.message === 'NOCRYPTO') { $('#caseList').innerHTML = '<div class="card err">此瀏覽器不支援解碼（需要 https 網址）。請改用 Safari / Chrome 開啟。</div>'; return; }
+    state.pendingToken = tk;
+    $('#unlockBox').hidden = false;
+    $('#unlockErr').textContent = typedPass ? '密語不正確，請再確認' : '請輸入本梯次密語';
+  }
+}
+$('#unlockBtn').addEventListener('click', () => { if (state.pendingToken) openToken(state.pendingToken.raw, $('#pass').value); });
+$('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#unlockBtn').click(); });
+$('#pasteBtn').addEventListener('click', () => { const v = $('#pasteInput').value; const tk = parseToken(v); if (tk) location.hash = tk.raw; else openToken(v); });
+$('#forgetBtn').addEventListener('click', () => { ['pass', 'lastPass', 'hist', 'codes'].forEach(store.del); renderHistory(); refreshCodeList(); $('#caseList').innerHTML = '<div class="card okmsg">已清除本機記錄</div>'; });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h) openToken(h); });
+
+// ---------- 院內區網模式 ----------
+async function api(path, opts) {
+  opts = opts || {};
+  const res = await fetch(path, Object.assign({}, opts, { headers: Object.assign({ 'Content-Type': 'application/json' }, state.lanToken ? { Authorization: 'Bearer ' + state.lanToken } : {}, opts.headers || {}) }));
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+  return j;
+}
+async function detectLan() {
+  if (!/^https?:$/.test(location.protocol)) return false;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 2500);
+    const res = await fetch('../api/student/ping', { signal: ctl.signal, cache: 'no-store' });
+    clearTimeout(t);
+    if (!res.ok) return false;
+    const j = await res.json(); return !!j.lan;
+  } catch (_) { return false; }
+}
+async function lanLoad() {
+  try {
+    const j = await api('../api/student/feed');
+    $('#rotName').textContent = j.rotation;
+    $('#caseList').innerHTML = j.items.length ? '' : '<div class="card muted">目前還沒有已發布的個案。</div>';
+    j.items.forEach(p => renderPayload(p, $('#caseList')));
+    $('#lanLogin').hidden = true;
+  } catch (e) {
+    state.lanToken = ''; sessionStorage.removeItem('rt.lanToken');
+    $('#lanLogin').hidden = false; $('#lanErr').textContent = e.message;
+  }
+}
+$('#lanBtn').addEventListener('click', async () => {
+  $('#lanErr').textContent = '';
+  try {
+    const j = await api('../api/student/login', { method: 'POST', body: JSON.stringify({ name: $('#lanName').value, pass: $('#lanPass').value }) });
+    state.lanToken = j.token; state.lanName = $('#lanName').value.trim();
+    sessionStorage.setItem('rt.lanToken', j.token); store.set('name', state.lanName);
+    if (!$('#rName').value) $('#rName').value = state.lanName;
+    lanLoad();
+  } catch (e) { $('#lanErr').textContent = e.message; }
+});
+async function loadMine() {
+  if (!state.lan) { $('#mineList').textContent = '此功能只在院內入口使用。'; return; }
+  try {
+    const j = await api('../api/student/mine?name=' + encodeURIComponent($('#rName').value || state.lanName));
+    $('#mineList').innerHTML = j.items.length ? j.items.map(x => `<div class="feed-item"><b>${esc(x.code)}</b>　<span class="small">${esc(new Date(x.receivedAt).toLocaleString())}</span>　${x.status === 'sent' ? `<span class="okmsg">${esc(x.score)} 分</span><pre class="fb">${esc(x.feedback)}</pre>` : '<span class="small">等待老師批閱</span>'}</div>`).join('') : '還沒有報告。';
+  } catch (e) { $('#mineList').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+$('#mineReload').addEventListener('click', loadMine);
+
+// ---------- 截圖與遮蓋 ----------
+const ed = { img: null, rects: [], drawing: null, scale: 1, index: -1, src: null };
+function loadImage(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+async function addFiles(files) {
+  for (const f of files) {
+    if (!/^image\//.test(f.type) && !/\.(heic|heif|jpe?g|png|gif|webp)$/i.test(f.name || '')) continue;
+    if (state.images.length >= 4) { alert('最多 4 張截圖'); break; }
+    const url = URL.createObjectURL(f);
+    try { const im = await loadImage(url); await openEditor(im, -1); }
+    catch (_) { alert('無法讀取這張圖片（若是 HEIC，請改用截圖或 JPG）'); }
+    finally { URL.revokeObjectURL(url); }
+  }
+}
+$('#fileIn').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+document.addEventListener('paste', e => {
+  if ($('#tab-report').hidden) return;
+  const files = [...(e.clipboardData && e.clipboardData.files || [])].filter(f => /^image\//.test(f.type));
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+function openEditor(im, index) {
+  return new Promise(resolve => {
+    ed.img = im; ed.index = index; ed.rects = index >= 0 ? state.images[index].rects.slice() : []; ed.done = resolve;
+    const cv = $('#edCanvas');
+    const maxW = 1600; const s = Math.min(1, maxW / Math.max(im.naturalWidth, im.naturalHeight));
+    cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s); ed.scale = s;
+    $('#editor').hidden = false; drawEditor();
+  });
+}
+function drawEditor() {
+  const cv = $('#edCanvas'), ctx = cv.getContext('2d');
+  ctx.drawImage(ed.img, 0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#000';
+  for (const r of ed.rects.concat(ed.drawing ? [ed.drawing] : [])) ctx.fillRect(r.x * cv.width, r.y * cv.height, r.w * cv.width, r.h * cv.height);
+}
+function evtPos(e) {
+  const cv = $('#edCanvas'); const b = cv.getBoundingClientRect();
+  return { x: Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), y: Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)) };
+}
+(() => {
+  const cv = $('#edCanvas'); let start = null;
+  cv.addEventListener('pointerdown', e => { start = evtPos(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => {
+    if (!start) return; const p = evtPos(e);
+    ed.drawing = { x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) }; drawEditor();
+  });
+  const end = () => { if (ed.drawing && ed.drawing.w > 0.005 && ed.drawing.h > 0.005) ed.rects.push(ed.drawing); ed.drawing = null; start = null; drawEditor(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+})();
+$('#edCorners').addEventListener('click', () => {
+  const w = 0.28, h = 0.14;
+  ed.rects.push({ x: 0, y: 0, w, h }, { x: 1 - w, y: 0, w, h }, { x: 0, y: 1 - h, w, h }, { x: 1 - w, y: 1 - h, w, h }); drawEditor();
+});
+$('#edUndo').addEventListener('click', () => { ed.rects.pop(); drawEditor(); });
+$('#edClear').addEventListener('click', () => { ed.rects = []; drawEditor(); });
+$('#edCancel').addEventListener('click', () => { $('#editor').hidden = true; ed.done && ed.done(); });
+$('#edDone').addEventListener('click', () => {
+  ed.drawing = null; drawEditor();
+  const dataUrl = $('#edCanvas').toDataURL('image/jpeg', 0.9);
+  const item = { dataUrl, rects: ed.rects.slice(), orig: ed.img };
+  if (ed.index >= 0) state.images[ed.index] = item; else state.images.push(item);
+  $('#editor').hidden = true; renderImgs(); ed.done && ed.done();
+});
+function renderImgs() {
+  $('#imgList').innerHTML = state.images.map((im, i) => `<figure><img src="${im.dataUrl}" alt="截圖${i + 1}"><figcaption>
+    <button class="btn sec sm" data-edit="${i}">遮蓋</button><button class="btn sec sm" data-del="${i}">刪除</button></figcaption></figure>`).join('');
+}
+$('#imgList').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]'); if (d) { state.images.splice(+d.dataset.del, 1); renderImgs(); }
+  const m = e.target.closest('[data-edit]'); if (m) { const i = +m.dataset.edit; openEditor(state.images[i].orig, i); }
+});
+
+// ---------- 產生報告圖片 ----------
+function wrapLines(ctx, text, maxW) {
+  const out = [];
+  for (const para of String(text || '').split('\n')) {
+    const tokens = para.match(/[A-Za-z0-9\-_.,:;'"()\/%+=<>]+\s*|\s+|[\s\S]/gu) || [''];
+    let line = '';
+    for (const tk of tokens) {
+      const test = line + tk;
+      if (ctx.measureText(test).width > maxW && line) { out.push(line.replace(/\s+$/, '')); line = tk.replace(/^\s+/, ''); }
+      else line = test;
+      while (ctx.measureText(line).width > maxW && line.length > 1) {
+        let i = line.length; while (i > 1 && ctx.measureText(line.slice(0, i)).width > maxW) i--;
+        out.push(line.slice(0, i)); line = line.slice(i);
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+async function drawReport(r) {
+  const W = 1080, P = 48, CW = W - P * 2;
+  const font = (sz, wt) => `${wt || 400} ${sz}px -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+  const meas = document.createElement('canvas').getContext('2d');
+  const secs = [['影像發現', r.findings], ['診斷', r.diagnosis], ['心得', r.reflection]].map(([t, v]) => {
+    meas.font = font(32); return { t, lines: wrapLines(meas, v || '（未填寫）', CW) };
+  });
+  const imgs = [];
+  for (const im of state.images) imgs.push(await loadImage(im.dataUrl));
+  const imgH = imgs.map(im => Math.min(1100, Math.round(im.naturalHeight * CW / im.naturalWidth)));
+  let H = 190 + secs.reduce((s, x) => s + 62 + x.lines.length * 46 + 16, 0) + imgH.reduce((s, h) => s + h + 24, 0) + 80;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#0f4c81'; ctx.fillRect(0, 0, W, 150);
+  ctx.fillStyle = '#fff'; ctx.font = font(44, 700); ctx.fillText('影像學習報告　' + r.code, P, 70);
+  ctx.font = font(30); ctx.fillText(`${r.name}${r.role ? '（' + r.role + '）' : ''}　${new Date().toLocaleString('zh-TW', { hour12: false })}`, P, 120);
+  let y = 190;
+  for (const s of secs) {
+    ctx.fillStyle = '#0f4c81'; ctx.font = font(34, 700); ctx.fillText('■ ' + s.t, P, y + 10); y += 62;
+    ctx.fillStyle = '#1d2733'; ctx.font = font(32);
+    for (const ln of s.lines) { ctx.fillText(ln, P, y); y += 46; }
+    y += 16;
+  }
+  imgs.forEach((im, i) => {
+    const h = imgH[i]; const w = Math.round(im.naturalWidth * h / im.naturalHeight);
+    ctx.fillStyle = '#000'; ctx.fillRect(P, y, CW, h);
+    ctx.drawImage(im, P + (CW - w) / 2, y, w, h); y += h + 24;
+  });
+  ctx.fillStyle = '#8a97a6'; ctx.font = font(24);
+  ctx.fillText('影像醫學部自學平台｜僅供教學使用，請勿外流', P, H - 32);
+  return new Promise(res => cv.toBlob(b => res(b), 'image/jpeg', 0.9));
+}
+function formData() {
+  return { name: $('#rName').value.trim(), role: $('#rRole').value, code: $('#rCode').value.trim().toUpperCase(),
+    findings: $('#rFind').value.trim(), diagnosis: $('#rDx').value.trim(), reflection: $('#rRefl').value.trim() };
+}
+$('#makeBtn').addEventListener('click', async () => {
+  const r = formData();
+  $('#makeErr').textContent = '';
+  if (!r.name) return ($('#makeErr').textContent = '請填寫姓名');
+  if (!/^C\d{4,5}$/.test(r.code)) return ($('#makeErr').textContent = '個案代碼格式應為 C0423 這種格式');
+  if (!r.findings && !r.diagnosis) return ($('#makeErr').textContent = '請至少填寫影像發現或診斷');
+  if (!state.images.length && !confirm('還沒有加入影像截圖，確定要產生報告嗎？')) return;
+  store.set('name', r.name); store.set('role', r.role);
+  $('#makeBtn').disabled = true;
+  try {
+    const blob = await drawReport(r);
+    state.outBlob = blob; state.outText = reportText(r);
+    const url = URL.createObjectURL(blob);
+    $('#outImg').src = url; $('#dlBtn').href = url; $('#dlBtn').download = `影像學習報告_${r.code}.jpg`;
+    $('#lineTextBtn').href = 'https://line.me/R/share?text=' + encodeURIComponent(state.outText);
+    $('#outBox').hidden = false; $('#outMsg').textContent = '';
+    $('#lineActions').hidden = state.lan; $('#lanActions').hidden = !state.lan;
+    $('#outBox').scrollIntoView({ behavior: 'smooth' });
+  } finally { $('#makeBtn').disabled = false; }
+});
+$('#copyBtn').addEventListener('click', async () => { await copyText(state.outText); $('#outMsg').innerHTML = '<span class="okmsg">已複製報告文字，請貼到 LINE 群組</span>'; });
+$('#shareBtn').addEventListener('click', async () => {
+  const file = new File([state.outBlob], 'report.jpg', { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], text: state.outText }); } catch (_) { /* cancelled */ }
+  } else $('#outMsg').innerHTML = '<span class="err">此瀏覽器不支援直接分享，請按「下載圖片」或長按圖片儲存。</span>';
+});
+$('#submitBtn').addEventListener('click', async () => {
+  const r = formData();
+  $('#submitBtn').disabled = true;
+  try {
+    await api('../api/student/report', { method: 'POST', body: JSON.stringify(Object.assign(r, { images: state.images.map(x => x.dataUrl) })) });
+    $('#outMsg').innerHTML = '<span class="okmsg">✅ 已送出，老師批閱後可在「我的回饋」查看</span>';
+    state.images = []; renderImgs(); ['#rFind', '#rDx', '#rRefl'].forEach(s => { $(s).value = ''; });
+  } catch (e) { $('#outMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally { $('#submitBtn').disabled = false; }
+});
+
+// ---------- 啟動 ----------
+(async function init() {
+  $('#rName').value = store.get('name', '');
+  const role = store.get('role', ''); if (role) $('#rRole').value = role;
+  refreshCodeList();
+  const h = location.hash.slice(1);
+  if (h && parseToken(h)) { renderHistory(); openToken(h); return; }
+  state.lan = await detectLan();
+  if (state.lan) {
+    document.querySelector('nav button[data-tab="mine"]').hidden = false;
+    state.lanToken = sessionStorage.getItem('rt.lanToken') || '';
+    state.lanName = store.get('name', '');
+    $('#lanName').value = state.lanName;
+    if (state.lanToken) lanLoad(); else $('#lanLogin').hidden = false;
+  } else {
+    $('#pasteBox').hidden = false;
+    renderHistory();
+  }
+})();
+</script>
+</body>
+</html>
