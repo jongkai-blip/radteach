@@ -44,6 +44,7 @@ details.ans{margin-top:8px}
 details.ans summary{cursor:pointer;color:var(--warn);font-weight:600}
 details.ans div{margin-top:6px}
 .grp{margin:12px 0 4px;font-weight:700;font-size:14px;color:var(--sub)}
+.intro{margin:6px 0 10px;padding:9px 11px;border-radius:10px;background:var(--chip,rgba(127,127,127,.12));line-height:1.6;font-size:15px}
 .hist a{display:block;padding:8px 0;border-bottom:1px dashed var(--line);color:var(--pri);text-decoration:none}
 .err{color:var(--bad);font-weight:600}
 .okmsg{color:var(--ok);font-weight:600}
@@ -246,10 +247,13 @@ function renderPayload(p, container) {
     h += `<div class="err">此梯次已結束（${esc(p.exp)} 到期），個案資料不再顯示。</div>`;
   } else {
     for (const g of p.g || []) {
-      h += `<div class="grp">${esc(g.n)}</div>`;
+      h += `<div class="grp">${esc(g.n)}${g.u ? '｜' + esc(g.u) : ''}</div>`;
+      if (g.i) h += `<div class="intro">💬 ${esc(g.i).replace(/\n/g, '<br>')}</div>`;
+      let k = g.o || 0;
       for (const c of g.c || []) {
+        k++;
         h += `<div class="case">
-          <div class="case-top"><span class="code">${esc(c.id)}</span>${c.sl ? `<span class="chip" style="background:var(--pri);color:#fff">${esc(c.sl)}</span>` : ''}<span class="chip">${esc(c.k)}</span>${c.u ? `<span class="chip">📚 ${esc(c.u)}</span>` : ''}${c.m ? `<span class="chip">${esc(c.m)}</span>` : ''}</div>
+          <div class="case-top">${(g.c || []).length > 1 || g.o ? `<span class="chip" style="background:var(--pri);color:#fff">Case ${k}</span>` : ''}<span class="code">${esc(c.id)}</span>${c.sl ? `<span class="chip" style="background:var(--pri);color:#fff">${esc(c.sl)}</span>` : ''}<span class="chip">${esc(c.k)}</span>${c.u ? `<span class="chip">📚 ${esc(c.u)}</span>` : ''}${c.m ? `<span class="chip">${esc(c.m)}</span>` : ''}</div>
           <div class="chart">病歷號 <span class="no">${esc(c.no)}</span> <button class="btn sec sm" data-copy="${esc(c.no)}">複製</button></div>
           ${c.ed ? `<div class="small">檢查日期：${esc(c.ed)}</div>` : ''}
           ${c.h ? `<div class="hint">💡 ${esc(c.h)}</div>` : ''}

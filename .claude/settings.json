@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/radteach/data/**)",
+      "Edit(~/radteach/data/**)"
+    ],
+    "allow": [
+      "Bash(curl -s -H 'x-radteach: 1' http://localhost:8787/api/health)",
+      "Bash(curl -s -X POST -H 'x-radteach: 1' http://localhost:8787/api/tunnel/test)"
+    ]
+  }
+}

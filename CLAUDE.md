@@ -1,0 +1,81 @@
+# RadTeach (影像醫學部自學推播平台)
+
+A radiologist runs this platform on their own Mac to teach trainees. It posts self-study cases to a LINE group on a schedule; trainees open an encrypted link, look the cases up in PACS, and send back reports. The user is a physician, not a developer.
+
+Read `dev/HANDOFF.md` next: it has the current state and what is still open.
+
+## Rules that must not be broken
+
+**Patient data.** `~/radteach/data/` on the Mac holds chart numbers, diagnoses and trainee reports.
+
+- Never read, print, copy, search, zip or upload anything in `~/radteach/data/`. That includes `db.json`, `backups/`, `media/` and `server.log`. If a log is truly needed to solve a problem, ask the user first.
+- Never call the APIs that return case or report content: `/api/state`, `/api/cases`, `/api/reports`, `/api/export/*`.
+- Status comes from `/api/health` only (numbers and names of rotations and LINE groups, no case content). `POST /api/tunnel/test` and `POST /api/tunnel/restart` are also safe: they return only the webhook tunnel status.
+- The admin page at http://localhost:8787 shows chart numbers and diagnoses on most screens. Do not screenshot or scrape it. Open it for the user with `open` and tell them what to click.
+- Do not start a Claude Code session with `~/radteach` as the working folder, and do not run recursive searches from the home folder.
+
+**Cases are never lost.** An update must not remove or change the user's cases. Never delete, move or overwrite `~/radteach/data/`. Before publishing any new platform version, run `dev/upgrade-rehearsal.js` (below) and confirm it passes.
+
+**This repository is public.** It is the GitHub Pages site. Never commit anything taken from `~/radteach` (especially `data/`), API keys, the LINE channel secret, or the LINE official account ID. Build packages only with `dev/build-package.sh`, which refuses to package the live folder.
+
+**Merging and publishing need the user's say-so.** Do not merge a pull request or push to `main` unless the user asks in their own words.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| This repo (public site + installer + packages) | `jongkai-blip/radteach`; GitHub Pages serves `main` at https://jongkai-blip.github.io/radteach/ |
+| Student decoder page | `index.html` at the repo root. Must stay identical to `public/student/index.html` and `github-pages/index.html` inside the package |
+| Installer | `install.sh` downloads `download/radteach-latest.zip` from Pages, unzips it into `~`, runs `~/radteach/install.sh` |
+| Setup helper for the Mac | `finish-setup.sh` (updates, explains `/api/health`, opens LINE pages, retests the webhook) |
+| Platform source | Only inside `download/radteach-vX.Y.Z.zip` (top folder `radteach/`: `server.js`, `lib/`, `public/`, `tests/`, bundled `node_modules`). There is no separate source tree |
+| Running platform on the Mac | `~/radteach` (code), `~/radteach/data` (patient data), `~/radteach/bin/cloudflared` |
+| Background service | launchd agent `tw.radteach.server` (`~/Library/LaunchAgents/tw.radteach.server.plist`), starts at login |
+| Admin page | http://localhost:8787 (this Mac only). API calls need the header `x-radteach: 1` |
+| LINE webhook | port 8788 behind a cloudflared quick tunnel. The public address changes at every restart; the platform saves the new one into LINE by itself |
+
+## Checking status on the Mac
+
+```bash
+curl -s -H 'x-radteach: 1' http://localhost:8787/api/health
+```
+
+What to read in the answer:
+
+- `version`, `counts.cases` (note the case count before and after any update: it must not drop).
+- `line.configured`; `webhook.status` (`up`), `webhook.endpoint`, `webhook.setAt`, `webhook.test.success` and `webhook.test.active` (`active=false` means the Webhooks switch in LINE Official Account Manager is off).
+- `rotations[]`: `groupBound`, `plan` (cases and sessions per group; `notScheduled` and `waitingClerkDates` should be 0), `intros` (how many sessions have a Claude-written, teacher-written or default intro).
+- `ai.enabled`, `ai.hasKey`, `ai.autoIntro`, `ai.introJob`; `recentErrors`.
+
+After a restart the tunnel needs 20–60 seconds. A result counts only when `webhook.test.at >= webhook.setAt`. Known wart: if saving the address into LINE fails once at startup, the platform's 10-minute check repairs LINE but never fills `setAt`, so health keeps looking unfinished. `POST /api/tunnel/restart` (or the 「🔄 重建」 button in 系統設定) clears it.
+
+## Changing the platform
+
+```bash
+dev/unpack-source.sh                      # unpacks the latest package into .work/radteach (not tracked by git)
+# edit .work/radteach/… ; bump the version in server.js (VERSION) and package.json for a release
+(cd .work/radteach && node tests/run-tests.js)   # everything must pass
+dev/build-package.sh                      # runs the tests, writes download/radteach-vX.Y.Z.zip + radteach-latest.zip, syncs index.html
+node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteach-v<new>.zip   # cases must survive the update
+```
+
+- The platform's tests use temporary folders, random ports and simulated LINE and Claude servers. They do not touch `~/radteach`. On macOS they may pop up a few test notifications.
+- If a screen under `public/` changed, also run `node dev/ui-smoke.js "$PWD/.work/radteach" /tmp/shots` when Playwright is available.
+- Install a build on this Mac the same way the installer does (keeps `data/`): `unzip -oq download/radteach-vX.Y.Z.zip -d ~ && bash ~/radteach/install.sh`. Check `/api/health` before and after.
+- Publishing for everyone (and updating the student decoder page) means the change reaches `main`: commit on a branch, open a pull request, merge when the user says so. Pages updates about a minute later.
+- Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
+
+## How the platform schedules and posts (v1.3)
+
+- A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
+- A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
+- Categories ticked 「只在大六日期」 in 系統設定 (by default 心臟大血管) are posted only on the clerk dates set for the rotation. Without clerk dates their cases are not scheduled, and the schedule page says so.
+- Each session gets a short intro. With Claude enabled it is written from the session's diagnoses (background job, and again just before a push if missing); the teacher can edit it; otherwise a default sentence is used.
+- A LINE post is: title, `Case 1…N` with case codes, the intro, then the encrypted link. Chart numbers and diagnoses exist only inside the link. Long posts are split into several messages.
+
+## Working with this user
+
+- Do things yourself on the Mac. When something needs a click, open the page (`open "https://…"`) and say in one sentence what to click. Do not ask the user to paste output you can fetch yourself.
+- Keep answers short and concrete, and answer the question that was asked first.
+- Test before you present: run the real functions in Node and show the actual output. Say plainly what was not tested.
+- The admin page and LINE messages are in Traditional Chinese; quote labels exactly as they appear on screen (for example 「👥 梯次與群組」).
