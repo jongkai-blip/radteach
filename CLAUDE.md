@@ -18,13 +18,13 @@ Read `dev/HANDOFF.md` next: it has the current state and what is still open.
 
 **This repository is public.** It is the GitHub Pages site. Never commit anything taken from `~/radteach` (especially `data/`), API keys, the LINE channel secret, or the LINE official account ID. Build packages only with `dev/build-package.sh`, which refuses to package the live folder.
 
-**Merging and publishing need the user's say-so.** Do not merge a pull request or push to `main` unless the user asks in their own words.
+**Merging and publishing need the user's say-so.** Do not merge a pull request, or push to `main` or `gh-pages`, unless the user asks in their own words.
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| This repo (public site + installer + packages) | `jongkai-blip/radteach`; GitHub Pages serves `main` at https://jongkai-blip.github.io/radteach/ |
+| This repo (public site + installer + packages) | `jongkai-blip/radteach`. GitHub Pages serves the **`gh-pages`** branch (not `main`) at https://jongkai-blip.github.io/radteach/. `gh-pages` is kept identical to `main` |
 | Student decoder page | `index.html` at the repo root. Must stay identical to `public/student/index.html` and `github-pages/index.html` inside the package |
 | Installer | `install.sh` downloads `download/radteach-latest.zip` from Pages, unzips it into `~`, runs `~/radteach/install.sh` |
 | Setup helper for the Mac | `finish-setup.sh` (updates, explains `/api/health`, opens LINE pages, retests the webhook) |
@@ -62,14 +62,16 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - The platform's tests use temporary folders, random ports and simulated LINE and Claude servers. They do not touch `~/radteach`. On macOS they may pop up a few test notifications.
 - If a screen under `public/` changed, also run `node dev/ui-smoke.js "$PWD/.work/radteach" /tmp/shots` when Playwright is available.
 - Install a build on this Mac the same way the installer does (keeps `data/`): `unzip -oq download/radteach-vX.Y.Z.zip -d ~ && bash ~/radteach/install.sh`. Check `/api/health` before and after.
-- Publishing for everyone (and updating the student decoder page) means the change reaches `main`: commit on a branch, open a pull request, merge when the user says so. Pages updates about a minute later.
+- Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
-## How the platform schedules and posts (v1.3)
+## How the platform schedules and posts (v1.3.2)
 
 - A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
 - A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
-- Categories ticked 「只在大六日期」 in 系統設定 (by default 心臟大血管) are posted only on the clerk dates set for the rotation. Without clerk dates their cases are not scheduled, and the schedule page says so.
+- 大六 (clerk) week cases: only coronary artery disease, myocardial infarction and ECMO. A case counts when its diagnosis matches 「🎓 大六週個案關鍵字」 in 系統設定 (`settings.clerkKeywords`; English keywords of 3 letters or fewer must match a whole word, so `mi` does not match MIA) and does not match 「不算大六週個案」 (`settings.clerkExclude`, e.g. `aortic dissection`, `coronary sinus`). `ami` is deliberately left out (acute mesenteric ischemia). Aorta and other cardiac cases are scheduled normally. The user set this rule on 2026-11-29.
+- If the rotation has clerk dates (「🎓 大六醫學生在科日期」), clerk cases go only on those dates, pooled into their own sessions across categories. If it has none, or none of them is still free (the clerk week is over), they are scheduled like the other first-month cases. `/api/health` shows `plan.clerkCases` and `plan.clerkHeld` (true = held for clerk dates); `waitingClerkDates` is above 0 only if the clerk dates cannot hold them all.
+- The old per-category 「只在大六日期」 tick still works the same way (whole category), but no category has it by default. Upgrading to v1.3.2 unticks 心臟大血管 once and saves `data/backups/db-before-v1.3.2-<date>.json` first.
 - Each session gets a short intro. With Claude enabled it is written from the session's diagnoses (background job, and again just before a push if missing); the teacher can edit it; otherwise a default sentence is used.
 - A LINE post is: title, `Case 1…N` with case codes, the intro, then the encrypted link. Chart numbers and diagnoses exist only inside the link. Long posts are split into several messages.
 
