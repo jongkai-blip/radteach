@@ -18,13 +18,13 @@ Read `dev/HANDOFF.md` next: it has the current state and what is still open.
 
 **This repository is public.** It is the GitHub Pages site. Never commit anything taken from `~/radteach` (especially `data/`), API keys, the LINE channel secret, or the LINE official account ID. Build packages only with `dev/build-package.sh`, which refuses to package the live folder.
 
-**Merging and publishing need the user's say-so.** Do not merge a pull request or push to `main` unless the user asks in their own words.
+**Merging and publishing need the user's say-so.** Do not merge a pull request, or push to `main` or `gh-pages`, unless the user asks in their own words.
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| This repo (public site + installer + packages) | `jongkai-blip/radteach`; GitHub Pages serves `main` at https://jongkai-blip.github.io/radteach/ |
+| This repo (public site + installer + packages) | `jongkai-blip/radteach`. GitHub Pages serves the **`gh-pages`** branch (not `main`) at https://jongkai-blip.github.io/radteach/. `gh-pages` is kept identical to `main` |
 | Student decoder page | `index.html` at the repo root. Must stay identical to `public/student/index.html` and `github-pages/index.html` inside the package |
 | Installer | `install.sh` downloads `download/radteach-latest.zip` from Pages, unzips it into `~`, runs `~/radteach/install.sh` |
 | Setup helper for the Mac | `finish-setup.sh` (updates, explains `/api/health`, opens LINE pages, retests the webhook) |
@@ -62,7 +62,7 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - The platform's tests use temporary folders, random ports and simulated LINE and Claude servers. They do not touch `~/radteach`. On macOS they may pop up a few test notifications.
 - If a screen under `public/` changed, also run `node dev/ui-smoke.js "$PWD/.work/radteach" /tmp/shots` when Playwright is available.
 - Install a build on this Mac the same way the installer does (keeps `data/`): `unzip -oq download/radteach-vX.Y.Z.zip -d ~ && bash ~/radteach/install.sh`. Check `/api/health` before and after.
-- Publishing for everyone (and updating the student decoder page) means the change reaches `main`: commit on a branch, open a pull request, merge when the user says so. Pages updates about a minute later.
+- Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
 ## How the platform schedules and posts (v1.3)

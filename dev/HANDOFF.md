@@ -5,8 +5,11 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
 ## What exists
 
 - Pull request [jongkai-blip/radteach#1](https://github.com/jongkai-blip/radteach/pull/1), branch `claude/wizardly-noether-yqgihu`. It contains `finish-setup.sh`, platform v1.3.1 (`download/radteach-v1.3.1.zip`, also copied to `radteach-latest.zip`; v1.3.0 differs only in one label), the updated student decoder page, and this guide (`CLAUDE.md`, `dev/`, `.claude/settings.json`).
-- When this was written the pull request was still an open draft and `main` still had v1.2.5. Check its state first. If it has been merged, work from `main`; if not, stay on the branch. Merging needs the user's explicit request.
-- Until it is merged: the public installer (`https://jongkai-blip.github.io/radteach/install.sh`) and `finish-setup.sh` still install v1.2.5 code, and the student decoder page on GitHub Pages is the old one. Running either after installing v1.3 would put the old program back (the data folder is not affected). Do not run them on the Mac until the merge; install from the package file in this clone instead.
+- The user asked for the merge and it was done on 2026-11-29: `main` now has all of it (merge commit `7f0fdd5`).
+- **The public site was not updated by that merge.** GitHub Pages deploys from the `gh-pages` branch, which was still at v1.2.5 when this was written. The cloud session was not permitted to push `gh-pages`. Check first: if `git rev-parse origin/gh-pages` differs from `origin/main`, the site is still old.
+- While the site is old: the public installer (`https://jongkai-blip.github.io/radteach/install.sh`) and `finish-setup.sh` still install v1.2.5 code, and the student decoder page is the old one (it still opens the new links; it just does not show case numbers or the session intro). Running either on the Mac after installing v1.3 would put the old program back (the data folder is not affected). Install from the package file in this clone instead.
+- Publishing is one command, `git fetch origin && git push origin origin/main:gh-pages`, and needs the user to say so. Verify afterwards as described in `CLAUDE.md`.
+- A second pull request holds this correction to the guide (the first version said the site is published from `main`). Work from the branch `claude/wizardly-noether-yqgihu` until it is merged.
 
 ## What is known about the Mac (not verified by the cloud session)
 
@@ -31,7 +34,7 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
 
 ## Decisions waiting for the user
 
-- Merge the pull request (see above).
+- Publish to the public site (see above), and merge the small pull request that corrects the guide.
 - "All the cases should be allocated into two months" was implemented as: each case belongs to the first-month or second-month course through its category, and all of them are scheduled within the month. The user has not confirmed that this is what they meant.
 - Sessions are capped at 8–10 cases. With too few cases some time slots stay empty; with too many, sessions grow past 10. The user has not said whether they prefer something else.
 
