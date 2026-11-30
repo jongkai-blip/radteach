@@ -6,14 +6,16 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
 
 - Pull request [jongkai-blip/radteach#1](https://github.com/jongkai-blip/radteach/pull/1), branch `claude/wizardly-noether-yqgihu`. It contains `finish-setup.sh`, platform v1.3.1 (`download/radteach-v1.3.1.zip`, also copied to `radteach-latest.zip`; v1.3.0 differs only in one label), the updated student decoder page, and this guide (`CLAUDE.md`, `dev/`, `.claude/settings.json`).
 - The user asked for the merge and it was done on 2026-11-29: `main` now has all of it (merge commit `7f0fdd5`).
-- **The public site was not updated by that merge.** GitHub Pages deploys from the `gh-pages` branch, which was still at v1.2.5 when this was written. The cloud session was not permitted to push `gh-pages`. Check first: if `git rev-parse origin/gh-pages` differs from `origin/main`, the site is still old.
-- While the site is old: the public installer (`https://jongkai-blip.github.io/radteach/install.sh`) and `finish-setup.sh` still install v1.2.5 code, and the student decoder page is the old one (it still opens the new links; it just does not show case numbers or the session intro). Running either on the Mac after installing v1.3 would put the old program back (the data folder is not affected). Install from the package file in this clone instead.
-- Publishing is one command, `git fetch origin && git push origin origin/main:gh-pages`, and needs the user to say so. Verify afterwards as described in `CLAUDE.md`.
-- A second pull request, [jongkai-blip/radteach#2](https://github.com/jongkai-blip/radteach/pull/2) (same branch), holds this correction to the guide (the first version said the site is published from `main`) and platform v1.3.2 from the local session: `download/radteach-v1.3.2.zip`, also copied to `radteach-latest.zip`, with the 大六 rule below. Work from the branch `claude/wizardly-noether-yqgihu` until it is merged; v1.3.2 reaches the public site only after #2 is merged and `gh-pages` is fast-forwarded.
+- GitHub Pages deploys from the `gh-pages` branch, not `main`; a merge alone changes nothing on the public site. Publishing is `git fetch origin && git push origin origin/main:gh-pages` and needs the user to say so. Verify afterwards as described in `CLAUDE.md`.
+- While the public site is older than the Mac: the public installer and `finish-setup.sh` install the published version, so running either on the Mac would put the older program back (the data folder is not affected). Install from the package file in this clone instead.
+- A second pull request, [jongkai-blip/radteach#2](https://github.com/jongkai-blip/radteach/pull/2) (same branch), held the guide correction (the first version said the site is published from `main`) and platform v1.3.2 with the 大六 rule below. The user asked for it to be merged and published on 2026-11-29: `main` and `gh-pages` are both at `be4a0e5`, and the public installer serves v1.3.2.
+- After that, the branch `claude/wizardly-noether-yqgihu` gained two versions that are **not published**: v1.3.3 (the welcome message is sent only when someone joins the group; daily intros carry no welcome and no weather) and v1.4.0 (LINE group discussions become new cases; see `CLAUDE.md`). `radteach-latest.zip` is v1.4.0. Publishing needs a new pull request, the user's say-so to merge it, and the `gh-pages` fast-forward.
+
+- 2026-11-30, cloud session: v1.4.1 built on this branch (`download/radteach-v1.4.1.zip`, also `radteach-latest.zip`). It puts the rotation passphrase into the rotation's first push and into the next push after someone joins the group (see `CLAUDE.md`). It is **not published**. Whether it is installed on the Mac: read `version` in `/api/health`. The Mac's clone must `git pull` this branch before installing from it. December's first push is 2026-12-01 08:00 Taipei; if the Mac still runs v1.4.0 then, that push goes out without the passphrase, and after installing v1.4.1 the teacher presses 「下次推播再公布一次」 on the main page to put it in the next one.
 
 ## State of the Mac (checked by the local session, 2026-11-29)
 
-- Platform v1.3.2 installed from this clone (was v1.3.0, then v1.3.1). `counts.cases` = 673 before and after every install.
+- Platform v1.4.0 installed from this clone (v1.3.0 → 1.3.1 → 1.3.2 → 1.3.3 → 1.4.0). `counts.cases` = 673 before and after every install. At the v1.3.3 starts, welcome phrases were removed from 19 of the 41 December intros and weather phrases from 9; all 41 are still Claude-written.
 - LINE official account set up (its name and ID are kept out of this public repo); channel ID and secret entered; LINE group 「2026-12影醫教學」 bound to the 「2026-12 梯次」 rotation (Dec 1–31, twice a day, 44 slots, no senior trainees, no clerk dates yet).
 - Claude is enabled with a key; intros are written in the background.
 - Webhook: every restart logs 「更新 Webhook 失敗：LINE API 400 Invalid webhook endpoint URL」 because the address is sent to LINE the instant the tunnel opens. LINE can reach it seconds later (the test succeeds), and the 10-minute check re-saves it, so it heals by itself, but `setAt` stays empty and LINE events in those first minutes can be missed. 「🔄 重建」 hits the same race. A fix (retry the save after a delay, fill `setAt` when the 10-minute check repairs it) was offered and not yet taken up.
@@ -34,13 +36,15 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
 
 ## Decisions waiting for the user
 
-- Publish to the public site (see above): merge pull request #2 (guide correction and v1.3.2), then fast-forward `gh-pages`.
+- Publish v1.3.3, v1.4.0 and v1.4.1 (see above): pull request [jongkai-blip/radteach#3](https://github.com/jongkai-blip/radteach/pull/3) from this branch is open and carries all three; merge it when the user says so, then fast-forward `gh-pages`.
 - 大六 rule (decided by the user 2026-11-29, built in v1.3.2): only CAD, MI and ECMO cases go to the 大六 week; aorta and other cardiac cases are scheduled normally; with no 大六 dates the cases are scheduled in the first month. December has 39 such cases, scheduled normally until clerk dates are set.
 - "All the cases should be allocated into two months" was implemented as: each case belongs to the first-month or second-month course through its category, and all of them are scheduled within the month. The user has not confirmed that this is what they meant.
 - Sessions are capped at 8–10 cases. With too few cases some time slots stay empty; with too many, sessions grow past 10. The user has not said whether they prefer something else.
 
 ## Not tested yet
 
+- The join welcome (v1.3.3) and the group-discussion flow (v1.4.0) with real LINE: a member joining the group, and a chart number posted from the teacher's personal LINE followed by replies. Check `welcome.sent` and `discussions.open`/`drafted` in `/api/health` afterwards (numbers only).
+- The passphrase line (v1.4.1) with real LINE: the first push of a rotation, and the push after a member joins. Check `rotations[].passphrase` in `/api/health` (`announcedAt`, `nextPush`, `why`; no secret in it).
 - v1.3 against the real Claude API and real LINE (the tests simulate both). Read the first few Claude-written intros with the user and adjust the wording guidance in 系統設定 (「導言的補充說明」) or the prompt in `lib/ai.js` if the style is off.
 - Installing on macOS. The inner `install.sh` is unchanged from v1.2.5.
 - `finish-setup.sh` on the macOS built-in bash 3.2.
