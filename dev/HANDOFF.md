@@ -13,6 +13,8 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
 
 - 2026-11-30, cloud session: v1.4.1 built on this branch (`download/radteach-v1.4.1.zip`, also `radteach-latest.zip`). It puts the rotation passphrase into the rotation's first push and into the next push after someone joins the group (see `CLAUDE.md`). It is **not published**. Whether it is installed on the Mac: read `version` in `/api/health`. The Mac's clone must `git pull` this branch before installing from it. December's first push is 2026-12-01 08:00 Taipei; if the Mac still runs v1.4.0 then, that push goes out without the passphrase, and after installing v1.4.1 the teacher presses 「下次推播再公布一次」 on the main page to put it in the next one.
 
+- 2026-11-30, cloud session: pull request jongkai-blip/radteach#3 (v1.3.3 to v1.4.1) was merged by the user. Then v1.4.2 was built: when a post has both groups, the second-month group's intro opens with 「給資深的醫師：」 (see `CLAUDE.md`). The user said to deploy it if nothing was wrong ("沒問題就部署").
+
 ## State of the Mac (checked by the local session, 2026-11-29)
 
 - Platform v1.4.0 installed from this clone (v1.3.0 → 1.3.1 → 1.3.2 → 1.3.3 → 1.4.0). `counts.cases` = 673 before and after every install. At the v1.3.3 starts, welcome phrases were removed from 19 of the 41 December intros and weather phrases from 9; all 41 are still Claude-written.
