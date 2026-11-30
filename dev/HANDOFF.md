@@ -36,7 +36,7 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
 
 ## Decisions waiting for the user
 
-- Publish v1.3.3, v1.4.0 and v1.4.1 (see above): a draft pull request from this branch is open; merge it when the user says so, then fast-forward `gh-pages`.
+- Publish v1.3.3, v1.4.0 and v1.4.1 (see above): pull request [jongkai-blip/radteach#3](https://github.com/jongkai-blip/radteach/pull/3) from this branch is open and carries all three; merge it when the user says so, then fast-forward `gh-pages`.
 - 大六 rule (decided by the user 2026-11-29, built in v1.3.2): only CAD, MI and ECMO cases go to the 大六 week; aorta and other cardiac cases are scheduled normally; with no 大六 dates the cases are scheduled in the first month. December has 39 such cases, scheduled normally until clerk dates are set.
 - "All the cases should be allocated into two months" was implemented as: each case belongs to the first-month or second-month course through its category, and all of them are scheduled within the month. The user has not confirmed that this is what they meant.
 - Sessions are capped at 8–10 cases. With too few cases some time slots stay empty; with too many, sessions grow past 10. The user has not said whether they prefer something else.
