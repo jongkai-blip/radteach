@@ -92,7 +92,9 @@ const req = (port, method, p, body) => new Promise((resolve, reject) => {
     await p2.click('#unlockBtn');
     await p2.waitForSelector('.case', { timeout: 8000 }).catch(() => {});
     const dec = await p2.locator('body').innerText();
-    console.log('[學員解碼頁] Case 編號：', /Case 1\b/.test(dec) && /Case 9|Case 10/.test(dec), '｜主題：', /第一個月組｜肺炎與感染/.test(dec), '｜導言：', /💬/.test(dec), '｜病歷號：', /9100\d{4}/.test(dec));
+    console.log('[學員解碼頁] Case 編號：', /Case 1\b/.test(dec), '｜主題：', /第一個月組｜肺炎與感染/.test(dec), '｜導言只在 LINE 訊息（v1.4.3 起連結裡不放）：', !/💬/.test(dec), '｜病歷號：', /9100\d{4}/.test(dec));
+    const links = (msg.texts || [msg.text]).join('\n').match(/https?:\/\/\S+#v2\.\S+/g) || [];
+    console.log('[推播訊息] 解碼連結：', links.length, '個 ｜最長', Math.max(0, ...links.map(l => l.length)), '字元（LINE 上限 1000）');
     await p2.screenshot({ path: OUT + '/ui-decoder.png', fullPage: false });
     console.log('JavaScript 錯誤：', errors.length ? errors.join(' | ') : '無');
   } finally { if (browser) await browser.close(); srv.kill(); mock.close(); mockA.server.close(); setTimeout(() => fs.rmSync(dir, { recursive: true, force: true }), 300); }
