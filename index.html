@@ -94,8 +94,8 @@ pre.fb{white-space:pre-wrap;font:inherit;background:var(--bg);border-radius:10px
     <div id="caseList"></div>
     <div class="card" id="pasteBox" hidden>
       <h3>貼上解碼碼</h3>
-      <div class="muted">從 LINE 點連結會自動解碼；也可以把整個連結或「v1.」開頭的解碼碼貼在這裡。</div>
-      <textarea id="pasteInput" placeholder="https://…#v1.… 或 v1.…"></textarea>
+      <div class="muted">從 LINE 點連結會自動解碼。連結打不開時：在 LINE <b>長按整則推播訊息 → 複製</b>，貼在這裡按「解碼」（會自動找出裡面的連結）。</div>
+      <textarea id="pasteInput" placeholder="貼上整則 LINE 推播訊息，或 https://…#v2.… 連結"></textarea>
       <div class="btns"><button class="btn" id="pasteBtn">解碼</button></div>
     </div>
     <div class="card hist" id="histBox" hidden><h3>最近開啟</h3><div id="histList"></div>
@@ -179,12 +179,110 @@ function unb64u(s) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-function parseToken(input) {
-  let s = String(input || '').trim();
-  if (s.includes('#')) s = s.slice(s.indexOf('#') + 1);
+// 解碼碼：v1.鹽.IV.密文（JSON）；v2.鹽.IV.密文（先壓縮再加密，連結較短）
+// 可以只貼解碼碼、整個連結，或在 LINE 長按整則推播訊息→複製後整段貼上（會找出裡面所有的解碼碼）
+const TOKEN_RE = /(?:^|[^A-Za-z0-9_.-])(v[12])\.([A-Za-z0-9_-]{16,})\.([A-Za-z0-9_-]{12,})\.([A-Za-z0-9_-]{20,})(?![A-Za-z0-9_.-])/g;
+function parseTokens(input) {
+  let s = String(input || '');
   try { s = decodeURIComponent(s); } catch (_) { /* keep */ }
-  const m = /^(v1)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(s.trim());
-  return m ? { v: m[1], salt: m[2], iv: m[3], ct: m[4], raw: s.trim() } : null;
+  const out = [], seen = new Set();
+  for (const m of s.matchAll(TOKEN_RE)) {
+    const raw = m[1] + '.' + m[2] + '.' + m[3] + '.' + m[4];
+    if (!seen.has(raw)) { seen.add(raw); out.push({ v: m[1], salt: m[2], iv: m[3], ct: m[4], raw }); }
+  }
+  return out;
+}
+function parseToken(input) { return parseTokens(input)[0] || null; }
+// zlib 解壓縮（RFC 1950/1951；不依賴瀏覽器功能，舊手機也能用）
+function zInflate(src) {
+  let pos = 2, bit = 0, cnt = 0; // 略過 2 位元組的 zlib 標頭
+  const out = [];
+  const fail = () => { throw new Error('FORMAT'); };
+  const getbit = () => { if (!cnt) { if (pos >= src.length) fail(); bit = src[pos++]; cnt = 8; } const b = bit & 1; bit >>>= 1; cnt--; return b; };
+  const bits = n => { let v = 0; for (let i = 0; i < n; i++) v |= getbit() << i; return v; };
+  const build = (len, n) => {
+    const count = new Array(16).fill(0), offs = new Array(16).fill(0), sym = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) count[len[i]]++;
+    count[0] = 0;
+    for (let l = 1; l < 15; l++) offs[l + 1] = offs[l] + count[l];
+    for (let i = 0; i < n; i++) if (len[i]) sym[offs[len[i]]++] = i;
+    return { count, sym };
+  };
+  const decode = h => {
+    let code = 0, first = 0, index = 0;
+    for (let l = 1; l < 16; l++) {
+      code |= getbit();
+      const c = h.count[l];
+      if (code - c < first) return h.sym[index + (code - first)];
+      index += c; first += c; first <<= 1; code <<= 1;
+    }
+    return fail();
+  };
+  const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+  const LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  const DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+  const DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  const codes = (lc, dc) => {
+    for (;;) {
+      let s = decode(lc);
+      if (s < 256) { out.push(s); continue; }
+      if (s === 256) return;
+      s -= 257;
+      if (s >= 29) fail();
+      const len = LB[s] + bits(LE[s]);
+      const d = decode(dc);
+      if (d >= 30) fail();
+      const dist = DB[d] + bits(DE[d]);
+      if (dist > out.length) fail();
+      for (let i = 0; i < len; i++) out.push(out[out.length - dist]);
+    }
+  };
+  if (!src || src.length < 6 || (src[0] & 15) !== 8 || ((src[0] << 8) | src[1]) % 31 || (src[1] & 32)) fail();
+  let last;
+  do {
+    last = getbit();
+    const type = bits(2);
+    if (type === 0) {
+      cnt = 0;
+      if (pos + 4 > src.length) fail();
+      const len = src[pos] | (src[pos + 1] << 8), nlen = src[pos + 2] | (src[pos + 3] << 8);
+      pos += 4;
+      if (len !== (~nlen & 0xffff) || pos + len > src.length) fail();
+      for (let i = 0; i < len; i++) out.push(src[pos++]);
+    } else if (type === 1) {
+      const l = [];
+      for (let i = 0; i < 288; i++) l.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+      codes(build(l, 288), build(new Array(30).fill(5), 30));
+    } else if (type === 2) {
+      const nlen = bits(5) + 257, ndist = bits(5) + 1, ncode = bits(4) + 4;
+      if (nlen > 286 || ndist > 30) fail();
+      const ORD = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+      const cl = new Array(19).fill(0);
+      for (let i = 0; i < ncode; i++) cl[ORD[i]] = bits(3);
+      const ch = build(cl, 19);
+      const lens = [];
+      while (lens.length < nlen + ndist) {
+        const sym = decode(ch);
+        if (sym < 16) { lens.push(sym); continue; }
+        let rep, v = 0;
+        if (sym === 16) { if (!lens.length) fail(); v = lens[lens.length - 1]; rep = 3 + bits(2); }
+        else if (sym === 17) rep = 3 + bits(3);
+        else rep = 11 + bits(7);
+        if (lens.length + rep > nlen + ndist) fail();
+        while (rep--) lens.push(v);
+      }
+      if (!lens[256]) fail();
+      codes(build(lens.slice(0, nlen), nlen), build(lens.slice(nlen), ndist));
+    } else fail();
+  } while (!last);
+  return Uint8Array.from(out);
+}
+async function inflateZ(u8) {
+  try { return zInflate(u8); } catch (e) {
+    if (typeof DecompressionStream !== 'function') throw e;
+    const buf = await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+    return new Uint8Array(buf);
+  }
 }
 async function decryptToken(token, pass) {
   const tk = typeof token === 'string' ? parseToken(token) : token;
@@ -196,8 +294,11 @@ async function decryptToken(token, pass) {
   const key = await subtle.deriveKey({ name: 'PBKDF2', salt: unb64u(tk.salt), iterations: ITER, hash: 'SHA-256' },
     base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   let pt;
-  try { pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64u(tk.iv) }, key, unb64u(tk.ct)); }
+  try { pt = new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: unb64u(tk.iv) }, key, unb64u(tk.ct))); }
   catch (_) { throw new Error('BADPASS'); }
+  if (tk.v === 'v2') {
+    try { pt = await inflateZ(pt); } catch (_) { throw new Error('FORMAT'); }
+  }
   return JSON.parse(new TextDecoder().decode(pt));
 }
 function reportText(r) {
@@ -214,7 +315,7 @@ const store = {
 };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function todayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-const state = { lan: false, lanToken: '', lanName: '', images: [], pendingToken: null, outBlob: null, outText: '' };
+const state = { lan: false, lanToken: '', lanName: '', images: [], pendingTokens: null, outBlob: null, outText: '' };
 
 // ---------- 分頁 ----------
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -302,30 +403,42 @@ function renderHistory() {
   $('#histBox').hidden = !h.length || state.lan;
   $('#histList').innerHTML = h.slice(0, 30).map(x => `<a href="#${esc(x.raw)}">${esc(x.t || '個案')}</a>`).join('');
 }
-async function openToken(raw, typedPass) {
-  const tk = parseToken(raw);
-  if (!tk) { $('#caseList').innerHTML = '<div class="card err">解碼碼格式不正確</div>'; return; }
-  const pass = typedPass || passFor(tk.salt);
-  if (!pass) { state.pendingToken = tk; $('#unlockBox').hidden = false; $('#pass').focus(); return; }
+async function openTokens(tks, typedPass) {
+  if (!tks.length) { $('#caseList').innerHTML = '<div class="card err">找不到解碼碼：請貼上 LINE 推播的連結，或長按整則推播訊息→複製後貼上</div>'; return; }
+  const pass = typedPass || passFor(tks[0].salt);
+  if (!pass) { state.pendingTokens = tks; $('#unlockBox').hidden = false; $('#pass').focus(); return; }
   $('#caseList').innerHTML = '<div class="card muted">解碼中…</div>';
-  try {
-    const p = await decryptToken(tk, pass);
-    savePass(tk.salt, pass);
-    $('#unlockBox').hidden = true; $('#unlockErr').textContent = '';
-    $('#caseList').innerHTML = '';
-    renderPayload(p, $('#caseList'));
-    addHistory(tk, p);
-  } catch (e) {
-    $('#caseList').innerHTML = '';
-    if (e.message === 'NOCRYPTO') { $('#caseList').innerHTML = '<div class="card err">此瀏覽器不支援解碼（需要 https 網址）。請改用 Safari / Chrome 開啟。</div>'; return; }
-    state.pendingToken = tk;
+  const done = [];
+  let err = null;
+  for (const tk of tks) {
+    try { done.push([tk, await decryptToken(tk, pass)]); } catch (e) { err = err || e; }
+  }
+  $('#caseList').innerHTML = '';
+  if (!done.length) {
+    if (err && err.message === 'NOCRYPTO') { $('#caseList').innerHTML = '<div class="card err">此瀏覽器不支援解碼（需要 https 網址）。請改用 Safari / Chrome 開啟。</div>'; return; }
+    if (err && err.message === 'FORMAT') { $('#caseList').innerHTML = '<div class="card err">解碼碼不完整：請重新從 LINE 複製整則訊息再貼上</div>'; return; }
+    state.pendingTokens = tks;
     $('#unlockBox').hidden = false;
     $('#unlockErr').textContent = typedPass ? '密語不正確，請再確認' : '請輸入本梯次密語';
+    return;
   }
+  savePass(done[0][0].salt, pass);
+  state.pendingTokens = null;
+  $('#unlockBox').hidden = true; $('#unlockErr').textContent = '';
+  for (const [tk, p] of done) { renderPayload(p, $('#caseList')); addHistory(tk, p); }
+  if (done.length < tks.length) $('#caseList').insertAdjacentHTML('beforeend', `<div class="card err">還有 ${tks.length - done.length} 個連結無法解碼（可能是別的梯次，密語不同）</div>`);
 }
-$('#unlockBtn').addEventListener('click', () => { if (state.pendingToken) openToken(state.pendingToken.raw, $('#pass').value); });
+async function openToken(raw, typedPass) {
+  const tk = typeof raw === 'string' ? parseToken(raw) : raw;
+  if (!tk) { $('#caseList').innerHTML = '<div class="card err">解碼碼格式不正確</div>'; return; }
+  return openTokens([tk], typedPass);
+}
+$('#unlockBtn').addEventListener('click', () => { if (state.pendingTokens) openTokens(state.pendingTokens, $('#pass').value); });
 $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#unlockBtn').click(); });
-$('#pasteBtn').addEventListener('click', () => { const v = $('#pasteInput').value; const tk = parseToken(v); if (tk) location.hash = tk.raw; else openToken(v); });
+$('#pasteBtn').addEventListener('click', () => {
+  const tks = parseTokens($('#pasteInput').value);
+  if (tks.length === 1) location.hash = tks[0].raw; else openTokens(tks);
+});
 $('#forgetBtn').addEventListener('click', () => { ['pass', 'lastPass', 'hist', 'codes'].forEach(store.del); renderHistory(); refreshCodeList(); $('#caseList').innerHTML = '<div class="card okmsg">已清除本機記錄</div>'; });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h) openToken(h); });
 
