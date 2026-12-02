@@ -68,7 +68,7 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
-## How the platform schedules and posts (v1.4.5)
+## How the platform schedules and posts (v1.4.6)
 
 - A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
 - A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
@@ -96,10 +96,22 @@ The user asked on 2026-12-02 for a second way to hand in reports: press 送出 o
   - Finds the rotation by salt and decrypts with `cipher.decryptReport`. A failed decryption means a wrong passphrase or tampering (403).
   - Checks: the rotation is not archived or expired, the case code exists, a name is given, and findings or a diagnosis is filled in. Images must be real pictures (`saveImage`), at most 4, and the body at most 25 MB (413, read via `Content-Length` and drained so the browser gets the message).
   - Allows 60 submissions per 10 minutes per `CF-Connecting-IP`. A repeated `rid` returns `duplicate`.
-  - Stores the report with `createReport({source: 'web'})`, so it is auto-graded and shown on 「📥 學習報告」 as 「🌐 學習網站」. Feedback goes back to the rotation's LINE group as usual.
+  - Stores the report with `createReport({source: 'web'})`, so it is auto-graded and shown on 「📝 報告批閱」 as 「🌐 學習網站」. Feedback goes back to the rotation's LINE group as usual.
   - Responses hold only `ok`/`id` or an error sentence, never case content. Every other path on the webhook port still answers 404.
 - Cloudflare sees only ciphertext. The tunnel address changes on restart; links pushed before a restart point to the old address, and the page tells the student to type 「今日」 (fresh links) or use LINE.
 - Browser check: `node dev/web-report-smoke.js "$PWD/.work/radteach"` (Playwright).
+
+## Images posted in the LINE group (v1.4.6)
+
+The user asked on 2026-12-02 how to read a resident's reply that was only an image crop, and to merge it into the teaching material.
+
+- A LINE image from someone with a report in the last 30 minutes is attached to that report. Otherwise it goes to `db.pendingImages`, which 「📝 報告批閱」 shows at the top under 「🖼️ LINE 上收到、尚未配對的圖片」; click an image to enlarge it.
+- 「📝 建立成報告」 (`POST /api/pending/report {id, code, name}`) creates the resident's report from the image (`source: 'line'`, `imageOnly: true`, text fields empty, rotation found from the group). The teacher reads the image and grades by hand.
+- 「📚 加到個案教材」 (`POST /api/cases/images/add`) stores teaching images on the case as `case.images[]` = `{file, at, from, by, note}`, at most 12:
+  - from a pending image (`pendingId`): the file moves to the case;
+  - from a report image (`reportId` + `file`): the file is copied to `case-<random>.ext`, because `/api/reports/detach` deletes report files.
+- `POST /api/cases/images/delete` removes an image. The case editor and the report answer panel show the images. Merging duplicate cases keeps both cases' images (`lib/dedupe.js`). `/api/health` → `counts.teachingImages`.
+- Images stay in `data/media/` on the Mac. The webhook port does not serve `/media`, and teaching images are not sent to LINE or the decoder page.
 
 ## Working with this user
 
