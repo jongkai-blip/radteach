@@ -31,6 +31,11 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
   - Fixed on the way: `tests/passphrase.js` seeded a slot at today + 3 days, which fails whenever that lands on a weekend (it failed on Wednesday 2026-12-02 with the untouched v1.4.4 package too). It now uses the next workday.
   - Order of install does not matter. An old page ignores the address. A page that knows no address shows only the LINE buttons. Links pushed before a Mac restart point to the old tunnel address, and the page then tells the trainee to type 「今日」 or use LINE.
 
+- 2026-12-02, cloud session (later): v1.4.5 was merged (pull request jongkai-blip/radteach#9) and published at the user's 「Merge」 (`gh-pages` = `main` = `97217fd`, live zip checked byte-identical).
+  - The user then asked why the afternoon push had no senior group. The rotation was recorded on 11-29 as having no senior trainees. The user was told to switch 「資深醫師」 on, on the main page, and that senior sessions are spread over fewer slots than first-month ones. Whether they did is unknown.
+  - Then the user asked how to read a resident's image-only reply and merge it into the teaching material. v1.4.6 adds 「📝 建立成報告」 and 「📚 加到個案教材」 for LINE images, and case teaching images (see `CLAUDE.md`).
+  - Tests: all suites plus `tests/images.js` (9) pass. The admin flow was checked in Chromium with no errors.
+
 ## State of the Mac (checked by the local session, 2026-11-29)
 
 - Platform v1.4.0 installed from this clone (v1.3.0 → 1.3.1 → 1.3.2 → 1.3.3 → 1.4.0). `counts.cases` = 673 before and after every install. At the v1.3.3 starts, welcome phrases were removed from 19 of the 41 December intros and weather phrases from 9; all 41 are still Claude-written.
