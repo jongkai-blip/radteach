@@ -131,8 +131,13 @@ pre.fb{white-space:pre-wrap;font:inherit;background:var(--bg);border-radius:10px
     <div class="card" id="outBox" hidden>
       <h3>報告預覽</h3>
       <div class="preview"><img id="outImg" alt="報告圖片"></div>
+      <div id="webActions" hidden>
+        <div class="notice">兩種送法擇一即可：<b>直接送出</b>（報告與截圖加密後存到老師的電腦），或在下方用 LINE 群組傳送。</div>
+        <div class="btns"><button class="btn ok" id="webSubmitBtn">✅ 直接送出給老師</button></div>
+        <div id="webMsg"></div>
+      </div>
       <div id="lineActions">
-        <div class="notice">請在 LINE 群組依序送出：<b>① 報告文字</b>（讓老師的系統自動批閱）＋ <b>② 報告圖片</b>。若無法下載，請長按圖片 →「儲存影像」。</div>
+        <div class="notice" id="lineNotice">請在 LINE 群組依序送出：<b>① 報告文字</b>（讓老師的系統自動批閱）＋ <b>② 報告圖片</b>。若無法下載，請長按圖片 →「儲存影像」。</div>
         <div class="btns">
           <button class="btn" id="copyBtn">📋 複製報告文字</button>
           <a class="btn ok" id="lineTextBtn" target="_blank" rel="noopener">💬 用 LINE 傳文字</a>
@@ -284,15 +289,30 @@ async function inflateZ(u8) {
     return new Uint8Array(buf);
   }
 }
+function b64u(u8) {
+  let bin = '';
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+// 梯次金鑰：密語＋鹽 → PBKDF2-SHA256 → AES-256-GCM（解碼個案、加密報告都用這把）
+async function aesKey(pass, salt, usage) {
+  const subtle = globalThis.crypto && globalThis.crypto.subtle;
+  if (!subtle) throw new Error('NOCRYPTO');
+  const base = await subtle.importKey('raw', new TextEncoder().encode(normPass(pass)), 'PBKDF2', false, ['deriveKey']);
+  return subtle.deriveKey({ name: 'PBKDF2', salt: unb64u(salt), iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, [usage]);
+}
+// 學習網站送出報告：在手機上先加密再送出（網路、通道都只看得到亂碼），老師的 Mac 用同一把梯次金鑰解開
+async function encryptReport(obj, pass, salt) {
+  const key = await aesKey(pass, salt, 'encrypt');
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj))));
+  return { v: 'r1', s: salt, iv: b64u(iv), ct: b64u(ct) };
+}
 async function decryptToken(token, pass) {
   const tk = typeof token === 'string' ? parseToken(token) : token;
   if (!tk) throw new Error('FORMAT');
-  const subtle = globalThis.crypto && globalThis.crypto.subtle;
-  if (!subtle) throw new Error('NOCRYPTO');
-  const enc = new TextEncoder();
-  const base = await subtle.importKey('raw', enc.encode(normPass(pass)), 'PBKDF2', false, ['deriveKey']);
-  const key = await subtle.deriveKey({ name: 'PBKDF2', salt: unb64u(tk.salt), iterations: ITER, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const key = await aesKey(pass, tk.salt, 'decrypt');
+  const subtle = globalThis.crypto.subtle;
   let pt;
   try { pt = new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: unb64u(tk.iv) }, key, unb64u(tk.ct))); }
   catch (_) { throw new Error('BADPASS'); }
@@ -327,18 +347,34 @@ function showTab(t) {
 }
 
 // ---------- 個案顯示 ----------
-function rememberCodes(payload) {
+function rememberCodes(payload, salt) {
   const codes = store.get('codes', []);
   for (const g of payload.g || []) for (const c of g.c || []) {
-    if (!codes.some(x => x.id === c.id)) codes.unshift({ id: c.id, k: c.k, t: payload.t });
+    const i = codes.findIndex(x => x.id === c.id);
+    if (i < 0) codes.unshift({ id: c.id, k: c.k, t: payload.t, s: salt || '' });
+    else if (salt && !codes[i].s) codes[i].s = salt;
   }
   store.set('codes', codes.slice(0, 120));
   refreshCodeList();
 }
+// 老師 Mac 的收件網址（推播時附上；Mac 重開後會換，保留最新的那一個）
+function rememberEndpoint(salt, p) {
+  if (!salt || !p || typeof p.w !== 'string' || !/^https?:\/\/[^\s"'<>]+$/.test(p.w)) return;
+  const eps = store.get('ep', {});
+  if (!eps[salt] || (Number(p.wt) || 0) >= (eps[salt].t || 0)) { eps[salt] = { u: p.w, t: Number(p.wt) || 0 }; store.set('ep', eps); }
+  updateWebActions();
+}
+function saltForCode(code) {
+  const hit = store.get('codes', []).find(x => x.id === code && x.s);
+  if (hit) return hit.s;
+  const eps = store.get('ep', {}); // 找不到就用最近收到網址的那個梯次
+  return Object.keys(eps).sort((a, b) => (eps[b].t || 0) - (eps[a].t || 0))[0] || '';
+}
+function endpointFor(salt) { const e = store.get('ep', {})[salt]; return e ? e.u : ''; }
 function refreshCodeList() {
   $('#codeList').innerHTML = store.get('codes', []).map(c => `<option value="${esc(c.id)}">${esc(c.k)}｜${esc(c.t)}</option>`).join('');
 }
-function renderPayload(p, container) {
+function renderPayload(p, container, salt) {
   const expired = p.exp && todayStr() > p.exp;
   const el = document.createElement('div');
   el.className = 'card';
@@ -366,7 +402,7 @@ function renderPayload(p, container) {
         </div>`;
       }
     }
-    rememberCodes(p);
+    rememberCodes(p, salt);
   }
   el.innerHTML = h;
   container.appendChild(el);
@@ -425,7 +461,7 @@ async function openTokens(tks, typedPass) {
   savePass(done[0][0].salt, pass);
   state.pendingTokens = null;
   $('#unlockBox').hidden = true; $('#unlockErr').textContent = '';
-  for (const [tk, p] of done) { renderPayload(p, $('#caseList')); addHistory(tk, p); }
+  for (const [tk, p] of done) { renderPayload(p, $('#caseList'), tk.salt); addHistory(tk, p); rememberEndpoint(tk.salt, p); }
   if (done.length < tks.length) $('#caseList').insertAdjacentHTML('beforeend', `<div class="card err">還有 ${tks.length - done.length} 個連結無法解碼（可能是別的梯次，密語不同）</div>`);
 }
 async function openToken(raw, typedPass) {
@@ -635,6 +671,8 @@ $('#makeBtn').addEventListener('click', async () => {
     $('#lineTextBtn').href = 'https://line.me/R/share?text=' + encodeURIComponent(state.outText);
     $('#outBox').hidden = false; $('#outMsg').textContent = '';
     $('#lineActions').hidden = state.lan; $('#lanActions').hidden = !state.lan;
+    state.rid = newRid(); $('#webMsg').textContent = ''; $('#webSubmitBtn').disabled = false; $('#webSubmitBtn').textContent = '✅ 直接送出給老師';
+    updateWebActions();
     $('#outBox').scrollIntoView({ behavior: 'smooth' });
   } finally { $('#makeBtn').disabled = false; }
 });
@@ -645,6 +683,54 @@ $('#shareBtn').addEventListener('click', async () => {
     try { await navigator.share({ files: [file], text: state.outText }); } catch (_) { /* cancelled */ }
   } else $('#outMsg').innerHTML = '<span class="err">此瀏覽器不支援直接分享，請按「下載圖片」或長按圖片儲存。</span>';
 });
+// ---------- 學習網站直接送出（經老師 Mac 的 Webhook 通道；報告先在手機上加密） ----------
+function newRid() {
+  const c = globalThis.crypto;
+  if (c && c.randomUUID) return c.randomUUID();
+  return Array.from(c.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+}
+function updateWebActions() {
+  if (!$('#webActions')) return;
+  const code = $('#rCode').value.trim().toUpperCase();
+  const salt = saltForCode(code);
+  const can = !state.lan && !!endpointFor(salt) && !!passFor(salt);
+  $('#webActions').hidden = !can;
+  $('#lineNotice').innerHTML = can ? '或在 LINE 群組依序送出：<b>① 報告文字</b>＋<b>② 報告圖片</b>（直接送出後就不用再傳 LINE）。'
+    : '請在 LINE 群組依序送出：<b>① 報告文字</b>（讓老師的系統自動批閱）＋ <b>② 報告圖片</b>。若無法下載，請長按圖片 →「儲存影像」。';
+}
+async function postWithTimeout(url, body, ms) {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), ms) : null;
+  try { return await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body, signal: ac ? ac.signal : undefined, mode: 'cors', credentials: 'omit', cache: 'no-store' }); }
+  finally { if (timer) clearTimeout(timer); }
+}
+$('#webSubmitBtn').addEventListener('click', async () => {
+  const r = formData();
+  const msg = h => { $('#webMsg').innerHTML = h; };
+  if (!r.name || !/^C\d{4,5}$/.test(r.code) || (!r.findings && !r.diagnosis)) return msg('<span class="err">請先填好姓名、個案代碼與影像發現或診斷，再按「產生報告」</span>');
+  const salt = saltForCode(r.code), url = endpointFor(salt), pass = passFor(salt);
+  if (!url || !pass) return msg('<span class="err">還不知道老師電腦的收件網址：請先點最新推播的連結打開個案（或在群組輸入「今日」），再回來送出；也可以改用 LINE 傳送。</span>');
+  const btn = $('#webSubmitBtn');
+  btn.disabled = true; btn.textContent = '送出中…'; msg('');
+  try {
+    const env = await encryptReport({ rid: state.rid || (state.rid = newRid()), code: r.code, name: r.name, role: r.role, findings: r.findings, diagnosis: r.diagnosis, reflection: r.reflection,
+      images: state.images.map(x => x.dataUrl), at: new Date().toISOString() }, pass, salt);
+    const res = await postWithTimeout(url, JSON.stringify(env), 90000);
+    let j = {}; try { j = await res.json(); } catch (_) { /* 不是 JSON */ }
+    if (res.ok && j.ok) {
+      btn.textContent = '✅ 已送出';
+      msg('<span class="okmsg">✅ 已送到老師的電腦。老師批閱後會在 LINE 群組回覆；不用再傳 LINE。</span>');
+      return;
+    }
+    btn.disabled = false; btn.textContent = '✅ 直接送出給老師';
+    msg(`<span class="err">${esc(j.error || ('送出失敗（' + res.status + '）'))}</span>`);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = '✅ 直接送出給老師';
+    msg(e && e.message === 'NOCRYPTO' ? '<span class="err">此瀏覽器不支援加密送出，請改用 Safari / Chrome，或用 LINE 傳送。</span>'
+      : '<span class="err">連不到老師的電腦（電腦可能重開過，收件網址換了）。請在群組輸入「今日」、點開新的連結後再按一次送出；或改用下方 LINE 傳送。</span>');
+  }
+});
+$('#rCode').addEventListener('input', updateWebActions);
 $('#submitBtn').addEventListener('click', async () => {
   const r = formData();
   $('#submitBtn').disabled = true;
