@@ -24,6 +24,13 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
 
 - 2026-12-01, cloud session (later the same morning): the user reported 「目前連結可以連上去 但是密碼在手機上無法複製 因為按下去會出現line的表情符號選擇. 應該是要另外一個推播把密碼送上去 目前的連結還是很長 雖然可以連上去 難道不能去申請短的連結嗎」. v1.4.4 answers both: the passphrase is a separate last message holding only the passphrase, and the links became buttons on a LINE card instead of a URL shortener (see `CLAUDE.md`). The user said 「部署」: pull request jongkai-blip/radteach#7 was merged and `gh-pages` fast-forwarded to `d45142b` at 12:34 Taipei; the public `radteach-latest.zip` was checked byte-identical to `download/radteach-v1.4.4.zip`. Whether the Mac has installed it: read `version` in `/api/health`. Not tried on a real phone: how the button card looks, and whether LINE accepts it (the platform checks with LINE first and falls back to text links).
 
+- 2026-12-02, cloud session: the user sent a photo of a trainee's report on the decoder page (v2 link in the address bar, so the short links work) and asked: 「目前學員寫報告只能貼在群組，應該要能夠在網站上按送出，直接儲存並且在我的電腦審視，也就是有兩個機制，一個是line群組上傳報告，一個是學習網站上發報告」. Platform v1.4.5 adds 「✅ 直接送出給老師」 on the decoder page:
+  - The report and screenshots are encrypted on the phone with the rotation key, posted to the Mac's tunnel (`/s/api/report`), and stored as an ordinary report (`source: 'web'`, shown as 「🌐 學習網站」). The LINE route is unchanged. See 「Reports from the learning website」 in `CLAUDE.md`.
+  - A switch in 系統設定 controls it (`settings.webReport`, on by default). `/api/health` → `webReport`.
+  - Tests: 91 unit, 40 integration, 27 sessions, 11 passphrase, 8 relink, 11 web report (new) and 3 fallback. `dev/web-report-smoke.js` covers the browser flow.
+  - Fixed on the way: `tests/passphrase.js` seeded a slot at today + 3 days, which fails whenever that lands on a weekend (it failed on Wednesday 2026-12-02 with the untouched v1.4.4 package too). It now uses the next workday.
+  - Order of install does not matter. An old page ignores the address. A page that knows no address shows only the LINE buttons. Links pushed before a Mac restart point to the old tunnel address, and the page then tells the trainee to type 「今日」 or use LINE.
+
 ## State of the Mac (checked by the local session, 2026-11-29)
 
 - Platform v1.4.0 installed from this clone (v1.3.0 → 1.3.1 → 1.3.2 → 1.3.3 → 1.4.0). `counts.cases` = 673 before and after every install. At the v1.3.3 starts, welcome phrases were removed from 19 of the 41 December intros and weather phrases from 9; all 41 are still Claude-written.

@@ -48,6 +48,7 @@ What to read in the answer:
 - `ai.enabled`, `ai.hasKey`, `ai.autoIntro`, `ai.introJob`; `recentErrors`.
 - `discussions`: `open` (still collecting replies), `drafted` (Claude's draft waiting for the teacher), `added`, `dismissed`, `lastMessageAt`.
 - `links` (v1.4.3): `format` (`v2`), `limit` (1000), `relinkPending` (sent slots whose old link was too long and are still waiting for the 連結修正版 re-send), `relinkSent`, `relinkLastAt`; `buttons` (v1.4.4): `enabled`, `ok` (last LINE format check of the link-button card: true, false, or null before the first push), `at`, `error`, `fallbacks` (pushes that went out with text links instead).
+- `webReport` (v1.4.5): `enabled` (the 系統設定 switch), `available` (the tunnel is up, so new pushes carry a report address), `received` (reports that came from the website), `lastAt`, `refused` (submissions turned away since the last start).
 
 After a restart the tunnel needs 20–60 seconds. A result counts only when `webhook.test.at >= webhook.setAt`. Known wart: if saving the address into LINE fails once at startup, the platform's 10-minute check repairs LINE but never fills `setAt`, so health keeps looking unfinished. `POST /api/tunnel/restart` (or the 「🔄 重建」 button in 系統設定) clears it.
 
@@ -67,7 +68,7 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
-## How the platform schedules and posts (v1.4.4)
+## How the platform schedules and posts (v1.4.5)
 
 - A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
 - A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
@@ -84,6 +85,21 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - Every decoder link is at most 1,000 characters (`LINK_LIMIT` in `lib/messages.js`), v1.4.3. Before that a session had one link; with 8–10 cases it was over 3,000 characters, and on 2026-12-01 the user reported the 08:00 post's link would not open in LINE. Now each session's cases are split into as many links as needed, each labelled `🔓 Case a–b 點連結解碼（需本梯次密語）：` (a session that fits in one link looks exactly as before). Tokens are `v2.salt.iv.ct`: the JSON is zlib-deflated before AES-256-GCM (`encryptPayloadV2`), about half the length of `v1`. The intro is no longer inside the link (it is in the LINE text right above). If one case alone does not fit, its teaching point, then hint, then diagnosis are shortened inside the link with 「…（內容較長，完整內容請問老師）」. The decoder page reads `v1` and `v2`, inflates with its own small zlib decoder (no browser feature needed), and finds every token in pasted text, so a trainee can long-press a whole LINE post, copy, and paste it on the page.
 - Link buttons (v1.4.4, the user asked on 2026-12-01 why the links could not be short): the decoder links are no longer written into the LINE text. A push is the text (title, `Case 1…N`, intro, 「🔓 點下面的按鈕看答案（需本梯次密語）」) followed by a Flex Message card with one URI button per link (`linkCards` in `lib/messages.js`; label like 「第一個月組 Case 1–5」, at most 20 characters, at most 10 buttons per card). No URL shortener: a third-party shortener would store the encrypted case content and break old links if it shut down, so the user was told buttons do the same job without one. Before each push `buttonsUsable` in `server.js` calls LINE's `POST /v2/bot/message/validate/push` (no message sent, no quota); if that fails, or LINE still rejects the push with 400, the push goes out with the text links (`texts`) and a derived retry key. `settings.linkButtons = false` turns buttons off (no UI). Manual copy (`/api/message`), the 「今日」 reply and the 連結修正版 re-send stay text. Not yet seen on a real phone.
 - 連結修正版 (v1.4.3): slots sent in the last 3 days by an older version (`linkV` missing) whose old single link would have been over 1,000 characters (`legacyLinkLength`) are re-pushed once, with 「🔁 連結修正版：…」 under the title and the passphrase again if the original post carried it. Only between 07:30 and 21:30 (`RADTEACH_RELINK_WINDOW` for tests), only when the quota guard allows, one push per date, idempotent retry key. Entries get `relinkedAt` and `linkV: 2`; new pushes get `linkV: 2` in `markSent`. `settings.relink = false` turns it off (no UI).
+
+## Reports from the learning website (v1.4.5)
+
+The user asked on 2026-12-02 for a second way to hand in reports: press 送出 on the decoder page and have the report stored on the Mac for review, alongside the LINE-group route (which is unchanged).
+
+- Every push payload carries `w` (the report address, `<tunnel url>/s/api/report`) and `wt` (minutes since 1970) while the tunnel is up and `settings.webReport` is not false. The decoder page keeps the newest address per rotation salt (`localStorage` `rt.ep`) and the salt of each case code (`rt.codes[].s`).
+- After 「產生報告」 the page shows 「✅ 直接送出給老師」 only when it knows an address and the passphrase for that case's rotation; otherwise only the LINE buttons. The page encrypts `{rid, code, name, role, findings, diagnosis, reflection, images[], at}` with the rotation key (PBKDF2-SHA256 150k → AES-256-GCM, `encryptReport` in the page's CRYPTO block) and POSTs `{v:'r1', s, iv, ct}` as `text/plain` (a simple CORS request, no preflight).
+- `handleWebReport` in `server.js`, on the webhook port only (the tunnel), does the following:
+  - Finds the rotation by salt and decrypts with `cipher.decryptReport`. A failed decryption means a wrong passphrase or tampering (403).
+  - Checks: the rotation is not archived or expired, the case code exists, a name is given, and findings or a diagnosis is filled in. Images must be real pictures (`saveImage`), at most 4, and the body at most 25 MB (413, read via `Content-Length` and drained so the browser gets the message).
+  - Allows 60 submissions per 10 minutes per `CF-Connecting-IP`. A repeated `rid` returns `duplicate`.
+  - Stores the report with `createReport({source: 'web'})`, so it is auto-graded and shown on 「📥 學習報告」 as 「🌐 學習網站」. Feedback goes back to the rotation's LINE group as usual.
+  - Responses hold only `ok`/`id` or an error sentence, never case content. Every other path on the webhook port still answers 404.
+- Cloudflare sees only ciphertext. The tunnel address changes on restart; links pushed before a restart point to the old address, and the page tells the student to type 「今日」 (fresh links) or use LINE.
+- Browser check: `node dev/web-report-smoke.js "$PWD/.work/radteach"` (Playwright).
 
 ## Working with this user
 
