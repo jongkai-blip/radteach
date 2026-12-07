@@ -36,6 +36,11 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
   - Then the user asked how to read a resident's image-only reply and merge it into the teaching material. v1.4.6 adds 「📝 建立成報告」 and 「📚 加到個案教材」 for LINE images, and case teaching images (see `CLAUDE.md`).
   - Tests: all suites plus `tests/images.js` (9) pass. The admin flow was checked in Chromium with no errors.
 
+- 2026-12-07, cloud session: v1.4.6 is published (pull request jongkai-blip/radteach#10, `gh-pages` = `main` = `dadf245`).
+  - The user said each push showed two messages and the first (text) was redundant next to the button card. v1.4.7 sends one card: title, cases, intro and buttons together. The passphrase is still the separate last message when due, and text links remain the fallback when LINE refuses the card.
+  - The user also asked how to stop LINE's 「we are not available now…」 auto-reply in the group. That is the official account's own auto-response, not the platform. They were told: LINE Official Account Manager → Settings → Response settings → turn off auto-response (and the chat away message).
+  - Tests: 92 unit, 40 integration, 27 sessions, 11 passphrase, 8 relink, 11 web report, 9 images and 3 fallback pass.
+
 ## State of the Mac (checked by the local session, 2026-11-29)
 
 - Platform v1.4.0 installed from this clone (v1.3.0 → 1.3.1 → 1.3.2 → 1.3.3 → 1.4.0). `counts.cases` = 673 before and after every install. At the v1.3.3 starts, welcome phrases were removed from 19 of the 41 December intros and weather phrases from 9; all 41 are still Claude-written.
