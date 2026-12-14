@@ -41,6 +41,12 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
   - The user also asked how to stop LINE's 「we are not available now…」 auto-reply in the group. That is the official account's own auto-response, not the platform. They were told: LINE Official Account Manager → Settings → Response settings → turn off auto-response (and the chat away message).
   - Tests: 92 unit, 40 integration, 27 sessions, 11 passphrase, 8 relink, 11 web report, 9 images and 3 fallback pass.
 
+- 2026-12-14, cloud session: v1.4.7 is published (pull request jongkai-blip/radteach#11, `gh-pages` = `main` = `511343e`).
+  - The user will add a medical student (大六) to the December group this week and asked that the period's cases and the passphrase be sent again when someone joins. v1.4.8 does this with one free reply on `memberJoined` (see 「New members get a catch-up」 in `CLAUDE.md`).
+  - The user was also reminded to set this week's 「🎓 大六醫學生在科日期」 so the CAD, MI and ECMO cases go to those days.
+  - Tests: 94 unit, 40 integration, 27 sessions, 13 passphrase, 8 relink, 11 web report, 9 images and 3 fallback pass.
+  - Fixed on the way: `tests/integration.js` created its rotation starting today, so from mid-month the quota estimate covered only half a month and the auto once-a-day steps failed. The untouched v1.4.7 package failed the same way on 2026-12-14. The rotation now starts on the 1st of the month.
+
 ## State of the Mac (checked by the local session, 2026-11-29)
 
 - Platform v1.4.0 installed from this clone (v1.3.0 → 1.3.1 → 1.3.2 → 1.3.3 → 1.4.0). `counts.cases` = 673 before and after every install. At the v1.3.3 starts, welcome phrases were removed from 19 of the 41 December intros and weather phrases from 9; all 41 are still Claude-written.

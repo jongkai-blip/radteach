@@ -68,7 +68,7 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
-## How the platform schedules and posts (v1.4.7)
+## How the platform schedules and posts (v1.4.8)
 
 - A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
 - A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
@@ -112,6 +112,19 @@ The user asked on 2026-12-02 how to read a resident's reply that was only an ima
   - from a report image (`reportId` + `file`): the file is copied to `case-<random>.ext`, because `/api/reports/detach` deletes report files.
 - `POST /api/cases/images/delete` removes an image. The case editor and the report answer panel show the images. Merging duplicate cases keeps both cases' images (`lib/dedupe.js`). `/api/health` → `counts.teachingImages`.
 - Images stay in `data/media/` on the Mac. The webhook port does not serve `/media`, and teaching images are not sent to LINE or the decoder page.
+
+## New members get a catch-up (v1.4.8)
+
+The user asked on 2026-12-14, before adding a medical student mid-month, for the cases and passphrase to be sent again whenever someone joins (new members cannot see messages from before they joined).
+
+- On `memberJoined` in a bound group, `greetNewMembers` in `server.js` sends one **reply**, which costs no quota and has a limit of 5 messages:
+  - first, the welcome text, with a line 「🆕 下面補傳本梯次到目前為止的 N 節個案…」 added (just a short line if the welcome is off);
+  - next, the catch-up cards;
+  - last, a message holding only the passphrase.
+  The passphrase is included only when `passInPush` is on, and the welcome's `{密語}` then says 「在下面最後一則，長按就能複製」.
+- The catch-up cards come from `M.buildCatchUp`: one card per slot already sent (status `sent`), plus sent instant cases, oldest first, the same cards as the original pushes. They go into carousels (12 bubbles, 45 KB each). If they do not fit, the newest are kept and the welcome says how many earlier slots were left out.
+- If LINE refuses the cards (400), the same reply token is reused with only the welcome and the passphrase. After a passphrase is sent, `passPending` is cleared (the next push does not repeat it). If the reply fails, or `settings.joinCatchUp` is false (系統設定 switch, on by default), the v1.4.1 behaviour applies: `passPending = 'join'` and the next push carries the passphrase.
+- `/api/health` → `welcome.catchUp` (`enabled`, `sent`, `lastAt`, `lastSessions`, `lastOmitted`).
 
 ## Working with this user
 
