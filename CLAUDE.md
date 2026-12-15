@@ -68,7 +68,7 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
-## How the platform schedules and posts (v1.5.1)
+## How the platform schedules and posts (v1.5.2)
 
 - A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
 - A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
@@ -170,6 +170,18 @@ On 2026-12-15 the user asked for one free-text question on the trainee report: �
   - The teacher can edit it in 「📝 報告批閱」 (`/api/reports/save`); editing it does not regrade.
   - It is not graded and not sent anywhere.
 - Tests: `tests/unit.js` (parser, report text, grading unchanged), `tests/webreport.js` (web + LINE + edit), `tests/integration.js` (LAN). `dev/web-report-smoke.js` fills the field and checks the reminder.
+
+## Send buttons on the student page (v1.5.2)
+
+On 2026-12-15 the user said trainees had trouble sending their reports. The send button was not obvious: it sat under the report image, which is very tall on a phone once screenshots are added, and it was the same size and color as the LINE buttons. The user asked for a bigger button, at the top and at the bottom.
+
+- `#outBox` now has a big green full-width button (`.btn.big.pulse`) **above** the report preview (`#webSubmitTop` / `#submitTop` for the LAN portal) and **below** it (`#webSubmitBtn` / `#submitBtn`).
+  - After 「產生報告」 the page scrolls to the preview, so the top button is on screen without scrolling.
+  - The pulse stops when a button is disabled and under `prefers-reduced-motion`.
+- The two buttons share one handler (`webSubmit` / `lanSubmit`) and are kept in step by `setSendBtns`; messages go to both `.webMsg` places (LAN: `#lanMsgTop` and `#outMsg`).
+- After a LAN send succeeds, both buttons stay locked on 「✅ 已送出」. Before, the button was re-enabled and could send an empty duplicate.
+- A hint under 「產生報告」 says the report still has to be sent.
+- Checked by `dev/web-report-smoke.js`: the top button is in the viewport right after 「產生報告」, both are at least 50 px tall, clicking the top one sends, and both show the result. The LAN mode was checked in Chromium by a scratch script; there is no permanent test for it.
 
 ## Working with this user
 
