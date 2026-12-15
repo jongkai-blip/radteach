@@ -117,6 +117,8 @@ pre.fb{white-space:pre-wrap;font:inherit;background:var(--bg);border-radius:10px
       <textarea id="rFind"></textarea>
       <label for="rDx">診斷</label>
       <textarea id="rDx" style="min-height:56px"></textarea>
+      <label for="rBasis">本次個案的診斷依據？是病理報告還是實驗數據，還是只有影像報告？</label>
+      <textarea id="rBasis" style="min-height:56px" placeholder="自由填寫"></textarea>
       <label for="rRefl">心得（學到什麼？）</label>
       <textarea id="rRefl"></textarea>
       <label>影像截圖（最多 4 張，送出前請把病人姓名、病歷號、生日塗黑）</label>
@@ -322,8 +324,10 @@ async function decryptToken(token, pass) {
   return JSON.parse(new TextDecoder().decode(pt));
 }
 function reportText(r) {
+  // 「診斷依據」（v1.5.1）放最後一行：還沒更新的老師電腦會把它當成心得的一部分，不會混進「診斷」影響自動評分
   return ['#影像報告 ' + (r.code || ''), '姓名：' + (r.name || '') + (r.role ? '（' + r.role + '）' : ''),
-    '影像發現：' + (r.findings || ''), '診斷：' + (r.diagnosis || ''), '心得：' + (r.reflection || '')].join('\n');
+    '影像發現：' + (r.findings || ''), '診斷：' + (r.diagnosis || ''), '心得：' + (r.reflection || '')]
+    .concat(r.basis ? ['診斷依據：' + r.basis] : []).join('\n');
 }
 // ==CRYPTO-END==
 
@@ -621,7 +625,7 @@ async function drawReport(r) {
   const W = 1080, P = 48, CW = W - P * 2;
   const font = (sz, wt) => `${wt || 400} ${sz}px -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
   const meas = document.createElement('canvas').getContext('2d');
-  const secs = [['影像發現', r.findings], ['診斷', r.diagnosis], ['心得', r.reflection]].map(([t, v]) => {
+  const secs = [['影像發現', r.findings], ['診斷', r.diagnosis], ['診斷依據', r.basis], ['心得', r.reflection]].map(([t, v]) => {
     meas.font = font(32); return { t, lines: wrapLines(meas, v || '（未填寫）', CW) };
   });
   const imgs = [];
@@ -652,7 +656,7 @@ async function drawReport(r) {
 }
 function formData() {
   return { name: $('#rName').value.trim(), role: $('#rRole').value, code: $('#rCode').value.trim().toUpperCase(),
-    findings: $('#rFind').value.trim(), diagnosis: $('#rDx').value.trim(), reflection: $('#rRefl').value.trim() };
+    findings: $('#rFind').value.trim(), diagnosis: $('#rDx').value.trim(), basis: $('#rBasis').value.trim(), reflection: $('#rRefl').value.trim() };
 }
 $('#makeBtn').addEventListener('click', async () => {
   const r = formData();
@@ -660,6 +664,7 @@ $('#makeBtn').addEventListener('click', async () => {
   if (!r.name) return ($('#makeErr').textContent = '請填寫姓名');
   if (!/^C\d{4,5}$/.test(r.code)) return ($('#makeErr').textContent = '個案代碼格式應為 C0423 這種格式');
   if (!r.findings && !r.diagnosis) return ($('#makeErr').textContent = '請至少填寫影像發現或診斷');
+  if (!r.basis && !confirm('還沒有回答「本次個案的診斷依據」（病理報告、實驗數據，還是只有影像報告），確定要產生報告嗎？')) return $('#rBasis').focus();
   if (!state.images.length && !confirm('還沒有加入影像截圖，確定要產生報告嗎？')) return;
   store.set('name', r.name); store.set('role', r.role);
   $('#makeBtn').disabled = true;
@@ -713,7 +718,7 @@ $('#webSubmitBtn').addEventListener('click', async () => {
   const btn = $('#webSubmitBtn');
   btn.disabled = true; btn.textContent = '送出中…'; msg('');
   try {
-    const env = await encryptReport({ rid: state.rid || (state.rid = newRid()), code: r.code, name: r.name, role: r.role, findings: r.findings, diagnosis: r.diagnosis, reflection: r.reflection,
+    const env = await encryptReport({ rid: state.rid || (state.rid = newRid()), code: r.code, name: r.name, role: r.role, findings: r.findings, diagnosis: r.diagnosis, basis: r.basis, reflection: r.reflection,
       images: state.images.map(x => x.dataUrl), at: new Date().toISOString() }, pass, salt);
     const res = await postWithTimeout(url, JSON.stringify(env), 90000);
     let j = {}; try { j = await res.json(); } catch (_) { /* 不是 JSON */ }
@@ -737,7 +742,7 @@ $('#submitBtn').addEventListener('click', async () => {
   try {
     await api('../api/student/report', { method: 'POST', body: JSON.stringify(Object.assign(r, { images: state.images.map(x => x.dataUrl) })) });
     $('#outMsg').innerHTML = '<span class="okmsg">✅ 已送出，老師批閱後可在「我的回饋」查看</span>';
-    state.images = []; renderImgs(); ['#rFind', '#rDx', '#rRefl'].forEach(s => { $(s).value = ''; });
+    state.images = []; renderImgs(); ['#rFind', '#rDx', '#rBasis', '#rRefl'].forEach(s => { $(s).value = ''; });
   } catch (e) { $('#outMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   finally { $('#submitBtn').disabled = false; }
 });

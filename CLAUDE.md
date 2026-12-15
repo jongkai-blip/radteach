@@ -68,7 +68,7 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
-## How the platform schedules and posts (v1.5.0)
+## How the platform schedules and posts (v1.5.1)
 
 - A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
 - A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
@@ -156,6 +156,20 @@ On 2026-12-15 the user was not sure they still had the original txt/docx files a
 - Files imported before v1.5.0 were not kept. Each case's file name is in 「編輯」 → 「來源：」, which the user can search with Spotlight.
 - `data/imports/` holds chart numbers and diagnoses: the same rules as the rest of `data/` apply (never read, list, copy or upload it).
 - Tests: `tests/importfiles.js`.
+
+## Reports ask for the diagnosis basis (v1.5.1)
+
+On 2026-12-15 the user asked for one free-text question on the trainee report: 「本次個案的診斷依據？是病理報告還是實驗數據，還是只有影像報告？」.
+
+- Student page (`public/student/index.html`): textarea `#rBasis` under 「診斷」.
+  - If it is left empty, 「產生報告」 asks once with `confirm()` and still lets the trainee go on.
+  - The report image shows a 「診斷依據」 section, and the encrypted web report carries `basis`.
+- **LINE report text.** `reportText` adds `診斷依據：…` as the **last** line, and only when it is filled. An older Mac (v1.5.0 or earlier) does not know this label, so it appends the line to 心得. 診斷 stays clean and the auto-grade is not changed.
+- **Parser.** `lib/reports.js` reads the labels 診斷依據 / 確診依據 / 診斷根據 / basis in any order. The 診斷 field is not affected.
+- **Server.** Every intake path stores `basis` on the report: web, LINE, LAN, paste/import and manual. It is limited to 4,000 characters.
+  - The teacher can edit it in 「📝 報告批閱」 (`/api/reports/save`); editing it does not regrade.
+  - It is not graded and not sent anywhere.
+- Tests: `tests/unit.js` (parser, report text, grading unchanged), `tests/webreport.js` (web + LINE + edit), `tests/integration.js` (LAN). `dev/web-report-smoke.js` fills the field and checks the reminder.
 
 ## Working with this user
 
