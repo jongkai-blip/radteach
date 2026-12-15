@@ -31,7 +31,7 @@ const req = (port, method, p, body) => new Promise((resolve, reject) => { const 
     await page.waitForSelector('#caseList .case');
     await page.click('[data-report]');
     await page.fill('#rName', '瀏覽器學員'); await page.selectOption('#rRole', 'R1');
-    await page.fill('#rFind', '胰臟尾部 1.7 cm 動脈期均勻強化結節'); await page.fill('#rDx', 'Insulinoma'); await page.fill('#rRefl', '動脈期才明顯');
+    await page.fill('#rFind', '胰臟尾部 1.7 cm 動脈期均勻強化結節'); await page.fill('#rDx', 'Insulinoma'); await page.fill('#rBasis', '手術病理證實 insulinoma'); await page.fill('#rRefl', '動脈期才明顯');
     // 加一張截圖 → 遮蓋編輯器按「完成」
     const png = path.join(dir, 'shot.png');
     fs.writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR42u3PMQ0AAAgDIJfc6BrDzwEbqkvGgxkzZsyYMWPGjBkzZsyYMWPGjBkzZsyYMWPGjBkzZsyYMWPGjBnfB/0A5mAb3PwAAAAASUVORK5CYII=', 'base64'));
@@ -50,7 +50,8 @@ const req = (port, method, p, body) => new Promise((resolve, reject) => { const 
     console.log('  ✅ 學員看到：' + okMsg.trim());
     const reps = (await req(PORT, 'GET', '/api/reports')).json.filter(r => r.source === 'web');
     assert.strictEqual(reps.length, 1);
-    assert.deepStrictEqual([reps[0].caseId, reps[0].studentName, reps[0].role, reps[0].diagnosis, reps[0].images.length], [c.id, '瀏覽器學員', 'R1', 'Insulinoma', 1]);
+    assert.deepStrictEqual([reps[0].caseId, reps[0].studentName, reps[0].role, reps[0].diagnosis, reps[0].basis, reps[0].images.length], [c.id, '瀏覽器學員', 'R1', 'Insulinoma', '手術病理證實 insulinoma', 1]);
+    console.log('  ✅ 診斷依據（v1.5.1）也送到了：' + reps[0].basis);
     console.log(`  ✅ 老師電腦收到：${reps[0].caseId}｜${reps[0].studentName}（${reps[0].role}）｜診斷 ${reps[0].diagnosis}｜截圖 ${reps[0].images.length} 張｜自動評分 ${reps[0].score ?? (reps[0].auto && reps[0].auto.score)}`);
     // 再按一次（按鈕已鎖住）
     assert.ok(await page.isDisabled('#webSubmitBtn'), '送出後按鈕鎖住，避免重複送');
@@ -61,8 +62,10 @@ const req = (port, method, p, body) => new Promise((resolve, reject) => { const 
     await page2.waitForSelector('#unlockBox:not([hidden])'); await page2.fill('#pass', rot.passphrase); await page2.click('#unlockBtn');
     await page2.waitForSelector('#caseList .case'); await page2.click('[data-report]');
     await page2.fill('#rName', '另一位學員'); await page2.fill('#rDx', 'Insulinoma');
-    page2.once('dialog', d => d.accept()); // 沒有截圖的確認
+    const seen2 = []; page2.on('dialog', d => { seen2.push(d.message()); d.accept(); }); // 沒填診斷依據、沒有截圖的確認
     await page2.click('#makeBtn'); await page2.waitForSelector('#outBox:not([hidden])');
+    assert.ok(seen2.length === 2 && seen2[0].includes('診斷依據') && seen2[1].includes('截圖'), JSON.stringify(seen2));
+    console.log('  ✅ 沒填診斷依據時先提醒一次（可以照樣產生報告）：' + seen2[0]);
     await page2.click('#webSubmitBtn');
     await page2.waitForFunction(() => document.querySelector('#webMsg').textContent.length > 0, null, { timeout: 30000 });
     const fail = await page2.textContent('#webMsg');
@@ -75,7 +78,7 @@ const req = (port, method, p, body) => new Promise((resolve, reject) => { const 
     await page3.waitForSelector('#unlockBox:not([hidden])'); await page3.fill('#pass', rot.passphrase); await page3.click('#unlockBtn');
     await page3.waitForSelector('#caseList .case'); await page3.click('[data-report]');
     await page3.fill('#rName', '舊連結學員'); await page3.fill('#rDx', 'Insulinoma');
-    page3.once('dialog', d => d.accept());
+    page3.on('dialog', d => d.accept());
     await page3.click('#makeBtn'); await page3.waitForSelector('#outBox:not([hidden])');
     assert.ok(!(await page3.isVisible('#webSubmitBtn')) && await page3.isVisible('#copyBtn'));
     console.log('  ✅ 舊連結（沒有收件網址）只顯示 LINE 傳送，不會出現壞掉的送出按鈕');

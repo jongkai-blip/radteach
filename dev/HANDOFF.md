@@ -60,6 +60,13 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
   - The user was told how to find older files: 「📚 個案庫」 → 「編輯」 → 「來源：」 shows the file name, then Spotlight.
   - Tests: 97 unit, 40 integration, 27 sessions, 13 passphrase, 8 relink, 11 web report, 9 images, 6 idfix, 6 import files and 3 fallback pass.
 
+- 2026-12-15, cloud session: v1.5.0 is published (pull request jongkai-blip/radteach#14, `gh-pages` = `main` = `57f2030`; the live zip was checked byte-identical).
+  - The user then asked for one free-text question on the trainee report: 「本次個案的診斷依據？是病理報告還是實驗數據，還是只有影像報告？」.
+  - v1.5.1 adds it to the student page, the report image and the LINE text (as the last line), stores it as `basis` on every report path, and shows it in 「📝 報告批閱」 (see `CLAUDE.md`).
+  - It is not graded. A blank answer gets one reminder.
+  - The student page goes live with the publish. The Mac must be updated for the answer to be stored separately; until then LINE reports keep it inside 心得, and web reports drop it.
+  - Tests: 100 unit, 40 integration, 27 sessions, 13 passphrase, 8 relink, 12 web report, 9 images, 6 idfix, 6 import files and 3 fallback pass. `dev/web-report-smoke.js` passes in Chromium.
+
 ## State of the Mac (checked by the local session, 2026-11-29)
 
 - Platform v1.4.0 installed from this clone (v1.3.0 → 1.3.1 → 1.3.2 → 1.3.3 → 1.4.0). `counts.cases` = 673 before and after every install. At the v1.3.3 starts, welcome phrases were removed from 19 of the 41 December intros and weather phrases from 9; all 41 are still Claude-written.
