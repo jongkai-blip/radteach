@@ -32,6 +32,14 @@ textarea{min-height:88px;resize:vertical}
 .btn.ok{background:var(--ok)}
 .btn.sm{padding:6px 10px;font-size:14px;font-weight:500}
 .btn:disabled{opacity:.5}
+/* v1.5.2：「送出給老師」又大又顯眼，報告預覽的上方和下方各一個 */
+.btn.big{display:flex;width:100%;font-size:20px;font-weight:700;padding:16px 18px;border-radius:14px;box-shadow:0 4px 14px rgba(30,142,90,.35)}
+.btn.big:disabled{box-shadow:none;animation:none}
+.btn.big.pulse{animation:sendPulse 1.8s ease-out infinite}
+@keyframes sendPulse{0%{box-shadow:0 0 0 0 rgba(30,142,90,.55)}70%{box-shadow:0 0 0 14px rgba(30,142,90,0)}100%{box-shadow:0 0 0 0 rgba(30,142,90,0)}}
+@media (prefers-reduced-motion:reduce){.btn.big.pulse{animation:none}}
+.sendbox{margin:12px 0 14px}
+.sendhint{font-size:13px;color:var(--sub);text-align:center;margin-top:6px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .case{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:var(--bg)}
 .case-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -128,15 +136,26 @@ pre.fb{white-space:pre-wrap;font:inherit;background:var(--bg);border-radius:10px
       </div>
       <div class="imgs" id="imgList"></div>
       <div class="btns"><button class="btn" id="makeBtn">產生報告</button></div>
+      <div class="small" style="margin-top:6px">產生報告後，還要按綠色的「送出」按鈕（或用 LINE 傳），老師才收得到。</div>
       <div id="makeErr" class="err"></div>
     </div>
     <div class="card" id="outBox" hidden>
       <h3>報告預覽</h3>
+      <div class="sendbox" id="webTop" hidden>
+        <button class="btn ok big pulse webSend" id="webSubmitTop">✅ 直接送出給老師</button>
+        <div class="sendhint">報告和截圖加密後直接送到老師的電腦；送出後不用再傳 LINE</div>
+        <div class="webMsg" id="webMsgTop"></div>
+      </div>
+      <div class="sendbox" id="lanTop" hidden>
+        <button class="btn ok big pulse lanSend" id="submitTop">✅ 送出報告給老師</button>
+        <div id="lanMsgTop"></div>
+      </div>
       <div class="preview"><img id="outImg" alt="報告圖片"></div>
       <div id="webActions" hidden>
-        <div class="notice">兩種送法擇一即可：<b>直接送出</b>（報告與截圖加密後存到老師的電腦），或在下方用 LINE 群組傳送。</div>
-        <div class="btns"><button class="btn ok" id="webSubmitBtn">✅ 直接送出給老師</button></div>
-        <div id="webMsg"></div>
+        <div class="sendbox">
+          <button class="btn ok big pulse webSend" id="webSubmitBtn">✅ 直接送出給老師</button>
+          <div class="webMsg" id="webMsg"></div>
+        </div>
       </div>
       <div id="lineActions">
         <div class="notice" id="lineNotice">請在 LINE 群組依序送出：<b>① 報告文字</b>（讓老師的系統自動批閱）＋ <b>② 報告圖片</b>。若無法下載，請長按圖片 →「儲存影像」。</div>
@@ -148,7 +167,7 @@ pre.fb{white-space:pre-wrap;font:inherit;background:var(--bg);border-radius:10px
         </div>
       </div>
       <div id="lanActions" hidden>
-        <div class="btns"><button class="btn ok" id="submitBtn">✅ 送出報告</button></div>
+        <div class="sendbox"><button class="btn ok big pulse lanSend" id="submitBtn">✅ 送出報告給老師</button></div>
       </div>
       <div id="outMsg"></div>
     </div>
@@ -675,8 +694,8 @@ $('#makeBtn').addEventListener('click', async () => {
     $('#outImg').src = url; $('#dlBtn').href = url; $('#dlBtn').download = `影像學習報告_${r.code}.jpg`;
     $('#lineTextBtn').href = 'https://line.me/R/share?text=' + encodeURIComponent(state.outText);
     $('#outBox').hidden = false; $('#outMsg').textContent = '';
-    $('#lineActions').hidden = state.lan; $('#lanActions').hidden = !state.lan;
-    state.rid = newRid(); $('#webMsg').textContent = ''; $('#webSubmitBtn').disabled = false; $('#webSubmitBtn').textContent = '✅ 直接送出給老師';
+    $('#lineActions').hidden = state.lan; $('#lanActions').hidden = !state.lan; $('#lanTop').hidden = !state.lan;
+    state.rid = newRid(); webMsg(''); setSendBtns('.webSend', false, WEB_SEND_LABEL); lanMsg(''); setSendBtns('.lanSend', false, LAN_SEND_LABEL);
     updateWebActions();
     $('#outBox').scrollIntoView({ behavior: 'smooth' });
   } finally { $('#makeBtn').disabled = false; }
@@ -699,7 +718,7 @@ function updateWebActions() {
   const code = $('#rCode').value.trim().toUpperCase();
   const salt = saltForCode(code);
   const can = !state.lan && !!endpointFor(salt) && !!passFor(salt);
-  $('#webActions').hidden = !can;
+  $('#webActions').hidden = !can; $('#webTop').hidden = !can;
   $('#lineNotice').innerHTML = can ? '或在 LINE 群組依序送出：<b>① 報告文字</b>＋<b>② 報告圖片</b>（直接送出後就不用再傳 LINE）。'
     : '請在 LINE 群組依序送出：<b>① 報告文字</b>（讓老師的系統自動批閱）＋ <b>② 報告圖片</b>。若無法下載，請長按圖片 →「儲存影像」。';
 }
@@ -709,43 +728,53 @@ async function postWithTimeout(url, body, ms) {
   try { return await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body, signal: ac ? ac.signal : undefined, mode: 'cors', credentials: 'omit', cache: 'no-store' }); }
   finally { if (timer) clearTimeout(timer); }
 }
-$('#webSubmitBtn').addEventListener('click', async () => {
+// v1.5.2：報告預覽上方、下方各一個「送出」按鈕，狀態與訊息一起更新
+const WEB_SEND_LABEL = '✅ 直接送出給老師', LAN_SEND_LABEL = '✅ 送出報告給老師';
+function setSendBtns(sel, disabled, text) { document.querySelectorAll(sel).forEach(b => { b.disabled = disabled; if (text) b.textContent = text; }); }
+function webMsg(h) { document.querySelectorAll('.webMsg').forEach(m => { m.innerHTML = h; }); }
+function lanMsg(h) { ['#lanMsgTop', '#outMsg'].forEach(s => { $(s).innerHTML = h; }); }
+async function webSubmit() {
   const r = formData();
-  const msg = h => { $('#webMsg').innerHTML = h; };
+  const msg = webMsg;
   if (!r.name || !/^C\d{4,5}$/.test(r.code) || (!r.findings && !r.diagnosis)) return msg('<span class="err">請先填好姓名、個案代碼與影像發現或診斷，再按「產生報告」</span>');
   const salt = saltForCode(r.code), url = endpointFor(salt), pass = passFor(salt);
   if (!url || !pass) return msg('<span class="err">還不知道老師電腦的收件網址：請先點最新推播的連結打開個案（或在群組輸入「今日」），再回來送出；也可以改用 LINE 傳送。</span>');
-  const btn = $('#webSubmitBtn');
-  btn.disabled = true; btn.textContent = '送出中…'; msg('');
+  setSendBtns('.webSend', true, '送出中…'); msg('');
   try {
     const env = await encryptReport({ rid: state.rid || (state.rid = newRid()), code: r.code, name: r.name, role: r.role, findings: r.findings, diagnosis: r.diagnosis, basis: r.basis, reflection: r.reflection,
       images: state.images.map(x => x.dataUrl), at: new Date().toISOString() }, pass, salt);
     const res = await postWithTimeout(url, JSON.stringify(env), 90000);
     let j = {}; try { j = await res.json(); } catch (_) { /* 不是 JSON */ }
     if (res.ok && j.ok) {
-      btn.textContent = '✅ 已送出';
+      setSendBtns('.webSend', true, '✅ 已送出');
       msg('<span class="okmsg">✅ 已送到老師的電腦。老師批閱後會在 LINE 群組回覆；不用再傳 LINE。</span>');
       return;
     }
-    btn.disabled = false; btn.textContent = '✅ 直接送出給老師';
+    setSendBtns('.webSend', false, WEB_SEND_LABEL);
     msg(`<span class="err">${esc(j.error || ('送出失敗（' + res.status + '）'))}</span>`);
   } catch (e) {
-    btn.disabled = false; btn.textContent = '✅ 直接送出給老師';
+    setSendBtns('.webSend', false, WEB_SEND_LABEL);
     msg(e && e.message === 'NOCRYPTO' ? '<span class="err">此瀏覽器不支援加密送出，請改用 Safari / Chrome，或用 LINE 傳送。</span>'
       : '<span class="err">連不到老師的電腦（電腦可能重開過，收件網址換了）。請在群組輸入「今日」、點開新的連結後再按一次送出；或改用下方 LINE 傳送。</span>');
   }
-});
+}
+document.querySelectorAll('.webSend').forEach(b => b.addEventListener('click', webSubmit));
 $('#rCode').addEventListener('input', updateWebActions);
-$('#submitBtn').addEventListener('click', async () => {
+// 院內入口送出（上方、下方兩個按鈕共用）；送出成功後按鈕鎖住，避免重複送
+async function lanSubmit() {
   const r = formData();
-  $('#submitBtn').disabled = true;
+  setSendBtns('.lanSend', true, '送出中…'); lanMsg('');
   try {
     await api('../api/student/report', { method: 'POST', body: JSON.stringify(Object.assign(r, { images: state.images.map(x => x.dataUrl) })) });
-    $('#outMsg').innerHTML = '<span class="okmsg">✅ 已送出，老師批閱後可在「我的回饋」查看</span>';
+    setSendBtns('.lanSend', true, '✅ 已送出');
+    lanMsg('<span class="okmsg">✅ 已送出，老師批閱後可在「我的回饋」查看</span>');
     state.images = []; renderImgs(); ['#rFind', '#rDx', '#rBasis', '#rRefl'].forEach(s => { $(s).value = ''; });
-  } catch (e) { $('#outMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-  finally { $('#submitBtn').disabled = false; }
-});
+  } catch (e) {
+    setSendBtns('.lanSend', false, LAN_SEND_LABEL);
+    lanMsg(`<span class="err">${esc(e.message)}</span>`);
+  }
+}
+document.querySelectorAll('.lanSend').forEach(b => b.addEventListener('click', lanSubmit));
 
 // ---------- 啟動 ----------
 (async function init() {

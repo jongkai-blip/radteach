@@ -43,11 +43,20 @@ const req = (port, method, p, body) => new Promise((resolve, reject) => { const 
     const vis = await page.isVisible('#webSubmitBtn');
     assert.ok(vis, '應該出現「直接送出給老師」');
     console.log('  ✅ 產生報告後出現「✅ 直接送出給老師」，LINE 的傳送方式也還在：', await page.isVisible('#copyBtn'));
-    await page.click('#webSubmitBtn');
+    // v1.5.2：報告預覽的上方也有一個大按鈕；產生報告後不用捲動就看得到
+    await page.waitForFunction(() => { const r = document.querySelector('#webSubmitTop').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, null, { timeout: 5000 });
+    const box = sel => page.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), top: Math.round(r.top + scrollY) }; }, sel);
+    const [bTop, bBot, img] = [await box('#webSubmitTop'), await box('#webSubmitBtn'), await box('#outImg')];
+    assert.ok(bTop.h >= 50 && bBot.h >= 50 && bTop.w >= 300 && bBot.w >= 300, JSON.stringify([bTop, bBot]));
+    assert.ok(bTop.top < img.top && bBot.top > img.top + img.h, '一個在報告圖片上方、一個在下方');
+    console.log(`  ✅ 產生報告後畫面上就看得到大的「直接送出給老師」（上方 ${bTop.w}×${bTop.h}，圖片下方再一個）`);
+    await page.click('#webSubmitTop');
     await page.waitForFunction(() => /已送到老師的電腦|err/.test(document.querySelector('#webMsg').innerHTML), null, { timeout: 30000 });
     const okMsg = await page.textContent('#webMsg');
     assert.ok(okMsg.includes('已送到老師的電腦'), okMsg);
-    console.log('  ✅ 學員看到：' + okMsg.trim());
+    assert.strictEqual(await page.textContent('#webMsgTop'), okMsg, '上方也顯示同樣的結果');
+    assert.ok(await page.isDisabled('#webSubmitTop') && (await page.textContent('#webSubmitTop')).includes('已送出'), '上方按鈕也鎖住');
+    console.log('  ✅ 按上方的按鈕送出，學員看到：' + okMsg.trim());
     const reps = (await req(PORT, 'GET', '/api/reports')).json.filter(r => r.source === 'web');
     assert.strictEqual(reps.length, 1);
     assert.deepStrictEqual([reps[0].caseId, reps[0].studentName, reps[0].role, reps[0].diagnosis, reps[0].basis, reps[0].images.length], [c.id, '瀏覽器學員', 'R1', 'Insulinoma', '手術病理證實 insulinoma', 1]);
@@ -70,6 +79,8 @@ const req = (port, method, p, body) => new Promise((resolve, reject) => { const 
     await page2.waitForFunction(() => document.querySelector('#webMsg').textContent.length > 0, null, { timeout: 30000 });
     const fail = await page2.textContent('#webMsg');
     assert.ok(fail.includes('連不到老師的電腦') && fail.includes('今日'), fail);
+    assert.strictEqual(await page2.textContent('#webMsgTop'), fail, '上方也顯示同樣的說明');
+    assert.ok(!(await page2.isDisabled('#webSubmitTop')), '上方按鈕也可以再按');
     assert.ok(!(await page2.isDisabled('#webSubmitBtn')), '失敗後可以再按');
     console.log('  ✅ 收件網址失效時，學員看到：' + fail.trim());
     // C) 沒有收件網址的舊連結（v1.4.4 以前）→ 只顯示 LINE 傳送方式
@@ -80,7 +91,7 @@ const req = (port, method, p, body) => new Promise((resolve, reject) => { const 
     await page3.fill('#rName', '舊連結學員'); await page3.fill('#rDx', 'Insulinoma');
     page3.on('dialog', d => d.accept());
     await page3.click('#makeBtn'); await page3.waitForSelector('#outBox:not([hidden])');
-    assert.ok(!(await page3.isVisible('#webSubmitBtn')) && await page3.isVisible('#copyBtn'));
+    assert.ok(!(await page3.isVisible('#webSubmitBtn')) && !(await page3.isVisible('#webSubmitTop')) && await page3.isVisible('#copyBtn'));
     console.log('  ✅ 舊連結（沒有收件網址）只顯示 LINE 傳送，不會出現壞掉的送出按鈕');
     assert.deepStrictEqual(errs, []);
     console.log('  ✅ 頁面沒有任何 JavaScript 錯誤');
