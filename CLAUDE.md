@@ -68,7 +68,7 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
-## How the platform schedules and posts (v1.4.9)
+## How the platform schedules and posts (v1.5.0)
 
 - A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
 - A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
@@ -144,6 +144,18 @@ What v1.4.9 does:
 - **更正版 (corrected re-push).** Slots sent in the last 3 days that contain a repaired case are re-pushed once (`fixPending` → `fixedAt`), using the same window, quota guard and retry-key rules as the 連結修正版.
 - `/api/health` → `idChartFix` (numbers only).
 - Lines that were dropped (after a blank line) were never stored, so only re-importing the original files brings them back. Duplicates are merged.
+
+## Imported originals are kept on the Mac (v1.5.0)
+
+On 2026-12-15 the user was not sure they still had the original txt/docx files and said the Mac should keep them. Before v1.5.0 the platform parsed uploads in memory and kept only the cases, so lines dropped by older importers (see v1.4.9) could only come back from the user's own copies.
+
+- `POST /api/import/parse` (`server.js`) now also calls `keepImportFile`: the bytes go to `data/imports/<id>.<ext>` (folder 700, file 600), one copy per SHA-256. `db.importFiles[]` holds `{id, name, file, sha, size, at, lastReadAt, rows, committed, committedAt}`. Every preview row carries `importId`.
+- `POST /api/import/commit` marks the files of the committed rows as `committed`. Files that were only previewed are deleted after 3 days (`pruneImportFiles`, on every parse and at start).
+- `POST /api/import/reparse {id}` parses a kept file again with the current importer. `markDuplicates` flags rows already in the library (`duplicateOf`, flag 「已在個案庫」); the admin page leaves those unticked. `POST /api/import/files/delete {id}` removes the file and its record; cases stay.
+- Admin: 「📚 個案庫」 shows 「📂 匯入過的原始檔」 with 「🔁 用最新規則重新讀取」 and 刪除. `/api/state` sends only `id, name, size, at, lastReadAt, committedAt, rows, committed` (no file path or hash); `/api/health` → `counts.importFiles` (committed files, a number only).
+- Files imported before v1.5.0 were not kept. Each case's file name is in 「編輯」 → 「來源：」, which the user can search with Spotlight.
+- `data/imports/` holds chart numbers and diagnoses: the same rules as the rest of `data/` apply (never read, list, copy or upload it).
+- Tests: `tests/importfiles.js`.
 
 ## Working with this user
 
