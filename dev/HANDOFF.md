@@ -54,6 +54,12 @@ Written 2026-11-29 by the cloud session that built v1.3. That session could not 
   - The user should re-import the original case files once after updating, so lines that had been dropped come in too.
   - Tests: 97 unit, 40 integration, 27 sessions, 13 passphrase, 8 relink, 11 web report, 9 images, 6 idfix and 3 fallback pass.
 
+- 2026-12-15, cloud session: v1.4.9 is published (pull request jongkai-blip/radteach#13, `gh-pages` = `main` = `733eba4`).
+  - The user then wrote that they are not sure they still have the original txt/docx files and that the Mac should keep them.
+  - Nothing before v1.5.0 kept them. v1.5.0 stores every imported file under `data/imports/` and can re-read it with the current rules (see 「Imported originals are kept on the Mac」 in `CLAUDE.md`).
+  - The user was told how to find older files: 「📚 個案庫」 → 「編輯」 → 「來源：」 shows the file name, then Spotlight.
+  - Tests: 97 unit, 40 integration, 27 sessions, 13 passphrase, 8 relink, 11 web report, 9 images, 6 idfix, 6 import files and 3 fallback pass.
+
 ## State of the Mac (checked by the local session, 2026-11-29)
 
 - Platform v1.4.0 installed from this clone (v1.3.0 → 1.3.1 → 1.3.2 → 1.3.3 → 1.4.0). `counts.cases` = 673 before and after every install. At the v1.3.3 starts, welcome phrases were removed from 19 of the 41 December intros and weather phrases from 9; all 41 are still Claude-written.
