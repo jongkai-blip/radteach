@@ -68,7 +68,7 @@ node dev/upgrade-rehearsal.js download/radteach-v<previous>.zip download/radteac
 - Publishing for everyone (the public installer and the student decoder page) takes two steps, each only when the user says so: merge the pull request into `main`, then fast-forward `gh-pages` to it with `git fetch origin && git push origin origin/main:gh-pages` (never force). Pages rebuilds about half a minute after `gh-pages` moves. Confirm by downloading `https://jongkai-blip.github.io/radteach/download/radteach-latest.zip` and reading the version in its `radteach/package.json`. A merge into `main` alone changes nothing on the public site.
 - Claude API code lives in `lib/ai.js` and uses the official SDK bundled in the package. Only de-identified diagnosis text is sent (see `deidentify`); chart numbers never leave the Mac. Keep it that way.
 
-## How the platform schedules and posts (v1.4.8)
+## How the platform schedules and posts (v1.4.9)
 
 - A rotation (梯次) is one month of trainees. Categories belong to the first-month or second-month course; first-month trainees get `setA`, second-month ("資深") trainees get `setB` when the rotation has them.
 - A session is one time slot for one group: 8–10 cases by default (`sessionMin`/`sessionMax`), one category, split along learning units. All cases of the month's course are scheduled; too many raises the session size, too few spreads sessions over the workdays.
@@ -125,6 +125,25 @@ The user asked on 2026-12-14, before adding a medical student mid-month, for the
 - The catch-up cards come from `M.buildCatchUp`: one card per slot already sent (status `sent`), plus sent instant cases, oldest first, the same cards as the original pushes. They go into carousels (12 bubbles, 45 KB each). If they do not fit, the newest are kept and the welcome says how many earlier slots were left out.
 - If LINE refuses the cards (400), the same reply token is reused with only the welcome and the passphrase. After a passphrase is sent, `passPending` is cleared (the next push does not repeat it). If the reply fails, or `settings.joinCatchUp` is false (系統設定 switch, on by default), the v1.4.1 behaviour applies: `passPending = 'join'` and the next push carries the passphrase.
 - `/api/health` → `welcome.catchUp` (`enabled`, `sent`, `lastAt`, `lastSessions`, `lastOmitted`).
+
+## Old chart numbers in national-ID format (v1.4.9)
+
+The hospital's old chart numbers are the patient's national ID: one letter, then 1/2/8/9 or A–D, then 8 digits. Before v1.4.9 the importer only knew 6–10 digit numbers.
+- On 2026-12-15 senior trainees saw an answer like 「Miliary TB. CXR.」 followed by nine lines of other patients' ID-format numbers, diagnoses and dates.
+- What had happened: consecutive lines without a recognised number are appended to the previous case's diagnosis, so those nine cases were never created and one answer held them all. After a blank line, such lines are dropped instead.
+
+What v1.4.9 does:
+- **Recognition.** `ID_CHART`, `chartRegex` and `normalizeChartNo` in `lib/importer.js` recognise this format in imports (free text and tables, even with a custom `chartPattern`) and in group discussions (`lib/discuss.js`), and store it upper case (also in `upsertCase`). `deidentify` removes it before anything goes to Claude.
+- **One-time repair at start** (`db.idChartFix`). `lib/repair.js` → `findIdContamination` finds cases whose diagnosis has an ID-format number of another patient on line 2 or later, and the server then:
+  - saves `data/backups/db-before-v1.4.9-<date>.json`;
+  - cuts the diagnosis back (the original text stays on the case as `diagnosisBeforeIdFix`);
+  - re-parses the cut lines with the importer into new cases (`idFixFrom`), skipping chart numbers already in the library. A new case keeps the original case's category only when that category came from a section heading (`catSource: 'header'`); otherwise each line is classified on its own, and Claude re-classifies them when auto-classify is on;
+  - re-plans unsent slots.
+
+  A case whose diagnosis starts with such a number is not changed; it is listed in the log for the teacher.
+- **更正版 (corrected re-push).** Slots sent in the last 3 days that contain a repaired case are re-pushed once (`fixPending` → `fixedAt`), using the same window, quota guard and retry-key rules as the 連結修正版.
+- `/api/health` → `idChartFix` (numbers only).
+- Lines that were dropped (after a blank line) were never stored, so only re-importing the original files brings them back. Duplicates are merged.
 
 ## Working with this user
 
